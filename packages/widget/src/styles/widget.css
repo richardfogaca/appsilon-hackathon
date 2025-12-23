@@ -135,3 +135,27 @@
   @apply flex items-center justify-center w-9 h-9 rounded-lg;
   @apply bg-widget-primary text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed;
 }
+
+/* Microphone button */
+.shiny-ai-mic-button {
+  @apply transition-all duration-200;
+}
+
+/* Recording state - pulsing animation */
+.shiny-ai-mic-recording {
+  @apply bg-red-50 border-red-300;
+  animation: mic-pulse 1.5s ease-in-out infinite;
+}
+
+.dark .shiny-ai-mic-recording {
+  @apply bg-red-900/20 border-red-700;
+}
+
+@keyframes mic-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+  }
+}

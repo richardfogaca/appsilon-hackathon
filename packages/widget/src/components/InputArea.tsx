@@ -2,10 +2,12 @@
  * InputArea
  *
  * Text input for composing and sending messages.
+ * Includes voice input via microphone (Chrome/Edge only).
  */
 
 import React, { useState, useRef, useCallback } from 'react';
 import clsx from 'clsx';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 
 export interface InputAreaProps {
   onSend: (message: string) => void;
@@ -36,6 +38,16 @@ export function InputArea({
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // Voice input - auto-sends transcript when user stops speaking
+  const { isSupported: isVoiceSupported, isRecording, startRecording, stopRecording } =
+    useSpeechRecognition({
+      onTranscript: (transcript) => {
+        if (transcript && !disabled) {
+          onSend(transcript);
+        }
+      },
+    });
+
   const handleSend = useCallback(() => {
     const trimmed = value.trim();
     if (trimmed && !disabled) {
@@ -63,6 +75,14 @@ export function InputArea({
     const textarea = e.target;
     textarea.style.height = 'auto';
     textarea.style.height = `${Math.min(textarea.scrollHeight, 150)}px`;
+  };
+
+  const handleMicClick = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
   };
 
   return (
@@ -104,6 +124,26 @@ export function InputArea({
       >
         <SendIcon className="h-5 w-5" />
       </button>
+
+      {/* Voice input button - only shown on supported browsers */}
+      {isVoiceSupported && (
+        <button
+          type="button"
+          onClick={handleMicClick}
+          disabled={disabled}
+          className={clsx(
+            'shiny-ai-mic-button',
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
+            'border border-input bg-background',
+            'hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+            'disabled:cursor-not-allowed disabled:opacity-50',
+            isRecording && 'shiny-ai-mic-recording'
+          )}
+          aria-label={isRecording ? 'Stop recording' : 'Start voice input'}
+        >
+          <MicIcon className="h-5 w-5" isRecording={isRecording} />
+        </button>
+      )}
     </div>
   );
 }
@@ -123,6 +163,30 @@ function SendIcon({ className }: { className?: string }) {
     >
       <line x1="22" y1="2" x2="11" y2="13" />
       <polygon points="22 2 15 22 11 13 2 9 22 2" />
+    </svg>
+  );
+}
+
+function MicIcon({ className, isRecording }: { className?: string; isRecording?: boolean }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={isRecording ? '#ef4444' : 'currentColor'}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Microphone body */}
+      <rect x="9" y="2" width="6" height="11" rx="3" />
+      {/* Stand */}
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+      {/* Base */}
+      <line x1="12" y1="19" x2="12" y2="22" />
+      <line x1="8" y1="22" x2="16" y2="22" />
     </svg>
   );
 }
