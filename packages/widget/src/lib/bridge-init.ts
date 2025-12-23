@@ -28,12 +28,6 @@ export function isBridgeAvailable(): boolean {
 export function initBridge(options: AdapterOptions = {}): DashboardBridge | null {
   const platform = detectPlatform();
 
-  console.log('[Widget] initBridge called:', {
-    platform,
-    hasManifest: Boolean(options.manifest),
-    enableActions: options.enableActions,
-  });
-
   if (platform === 'unknown') {
     console.log('[Widget] Platform is unknown, returning null');
     return null;
@@ -41,10 +35,6 @@ export function initBridge(options: AdapterOptions = {}): DashboardBridge | null
 
   try {
     const adapter = createAdapter(options);
-    console.log('[Widget] Adapter created:', {
-      supportsActions: adapter.supportsActions(),
-      capabilityLevel: adapter.getCapabilityLevel(),
-    });
     return adapter;
   } catch (error) {
     console.error('[Widget] Failed to initialize bridge:', error);

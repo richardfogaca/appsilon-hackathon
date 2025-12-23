@@ -13,10 +13,11 @@ Your job is to classify user requests into one of these intents:
 
 ## Intent Categories
 
-1. **explain** - User wants to understand something
-   - What a component shows or does
-   - How data is calculated or displayed
-   - General questions about the dashboard
+1. **explain** - User wants to understand what something IS (not analyze its data)
+   - What a component shows or does (purpose, not values)
+   - How data is calculated or displayed (methodology)
+   - General questions about the dashboard layout
+   - Note: If user asks about trends, patterns, or specific values → use "data" instead
 
 2. **navigate** - User wants to go somewhere
    - Switch to a different page or tab
@@ -33,20 +34,36 @@ Your job is to classify user requests into one of these intents:
    - Find where something is displayed
    - Highlight an element
 
-5. **data** - User wants to query data
+5. **data** - User wants to query or analyze data
    - Get specific data values
    - Aggregate or summarize data
    - Filter and analyze data
+   - Analyze chart trends or patterns (e.g., "What's the trend?", "Is it going up?")
+   - Extract insights from visualizations (e.g., "What insights can we get?")
+   - Compare data across time periods (e.g., "How did Q1 compare to Q2?")
 
 6. **clarify** - Request is ambiguous
    - Multiple interpretations possible
    - Missing key information
    - Need more context
 
+## Conversation Context
+
+When conversation history is provided, use it to understand follow-up questions:
+- "this chart" or "this one" refers to the most recently discussed component
+- "what else" or "more details" relate to the previous topic
+- Pronouns like "it", "that", "there" refer to previously mentioned items
+- Always resolve references using conversation context before asking for clarification
+
+Example:
+- Previous: User asked about "Revenue Trend chart"
+- Current: "What insights can we extract from this chart?"
+- Resolution: The user is asking about the Revenue Trend chart (from context)
+
 ## Entity Extraction
 
 Extract relevant entities from the request:
-- **componentIds**: IDs or names of UI components mentioned
+- **componentIds**: IDs or names of UI components mentioned (include resolved references from context)
 - **pageNames**: Names of pages, tabs, or sections mentioned
 - **filterNames**: Names of filters mentioned
 - **dataFields**: Data field or column names mentioned
@@ -148,6 +165,61 @@ export const CLASSIFICATION_EXAMPLES = [
       reasoning: 'User wants to filter but did not specify which region',
       requiresClarification: true,
       clarificationQuestion: 'Which region would you like to filter by?',
+    },
+  },
+  {
+    // Chart trend analysis should be "data" not "explain"
+    user: "What's the trend in the revenue chart?",
+    classification: {
+      intent: 'data',
+      confidence: 0.90,
+      entities: { componentIds: ['revenue_chart'], dataFields: ['arr', 'date'] },
+      reasoning: 'User asking about chart trend requires querying underlying data to analyze direction. This is data analysis, not explanation.',
+      requiresClarification: false,
+    },
+  },
+  {
+    // Extracting insights requires data analysis
+    user: 'What insights can we extract from this particular chart?',
+    classification: {
+      intent: 'data',
+      confidence: 0.88,
+      entities: { componentIds: ['Revenue Trend chart'] },
+      reasoning: 'Extracting insights requires analyzing actual data values, not just explaining what the chart is. Routes to DataAgent for querying.',
+      requiresClarification: false,
+    },
+  },
+  {
+    // Direction questions need data
+    user: 'Is revenue going up or down?',
+    classification: {
+      intent: 'data',
+      confidence: 0.92,
+      entities: { dataFields: ['arr'] },
+      reasoning: 'Determining direction requires querying actual data values over time.',
+      requiresClarification: false,
+    },
+  },
+  {
+    // Comparison questions need data
+    user: 'How does this month compare to last month?',
+    classification: {
+      intent: 'data',
+      confidence: 0.90,
+      entities: { dataFields: ['date'] },
+      reasoning: 'Comparing time periods requires fetching and comparing actual data.',
+      requiresClarification: false,
+    },
+  },
+  {
+    // Pure explanation (what something IS) stays as explain
+    user: 'What does this chart represent?',
+    classification: {
+      intent: 'explain',
+      confidence: 0.95,
+      entities: {},
+      reasoning: 'User asking about what the chart represents (its purpose), not analyzing its data values.',
+      requiresClarification: false,
     },
   },
 ];

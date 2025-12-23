@@ -158,38 +158,133 @@ describe('mergeWithManifest', () => {
     });
   });
 
-  describe('manifest-only components', () => {
-    it('should include components only in manifest', () => {
+  describe('unmatched manifest components', () => {
+    it('should NOT include manifest components that were not discovered', () => {
       const discovered: ComponentDescriptor[] = [
         { id: 'revenue_chart', type: 'chart', selector: '#rc' },
-        // sales_table is only in manifest
+        // sales_table is only in manifest but not discovered
       ];
 
       const merged = mergeWithManifest(discovered, baseManifest);
 
+      // Unmatched manifest components should NOT be added (they have no selector)
       const salesTable = merged.find((c) => c.id === 'sales_table');
-      expect(salesTable).toBeDefined();
-      expect(salesTable?.label).toBe('Sales Table');
+      expect(salesTable).toBeUndefined();
     });
 
-    it('should mark manifest-only components with metadata', () => {
+    it('should only return discovered components', () => {
       const discovered: ComponentDescriptor[] = [
         { id: 'revenue_chart', type: 'chart', selector: '#rc' },
       ];
 
       const merged = mergeWithManifest(discovered, baseManifest);
 
-      const salesTable = merged.find((c) => c.id === 'sales_table');
-      expect(salesTable?.metadata?.manifestOnly).toBe(true);
+      // Only the discovered component should be in the result
+      expect(merged).toHaveLength(1);
+      expect(merged[0].id).toBe('revenue_chart');
     });
+  });
 
-    it('should assign unknown type to manifest-only components without type', () => {
-      const discovered: ComponentDescriptor[] = [];
+  describe('namespace-aware matching (Shiny modules)', () => {
+    it('should match namespaced discovered ID to non-namespaced manifest ID', () => {
+      const discovered: ComponentDescriptor[] = [
+        { id: 'overview-revenue_chart', type: 'chart', selector: '#overview-revenue_chart' },
+      ];
 
       const merged = mergeWithManifest(discovered, baseManifest);
 
-      const comp = merged.find((c) => c.id === 'revenue_chart');
-      expect(comp?.type).toBe('unknown');
+      // Should match "overview-revenue_chart" to manifest's "revenue_chart"
+      expect(merged[0].label).toBe('Revenue Chart');
+      expect(merged[0].description).toBe('Monthly revenue trend visualization');
+    });
+
+    it('should preserve original discovered ID and selector after namespace match', () => {
+      const discovered: ComponentDescriptor[] = [
+        { id: 'overview-revenue_chart', type: 'chart', selector: '#overview-revenue_chart' },
+      ];
+
+      const merged = mergeWithManifest(discovered, baseManifest);
+
+      // ID and selector should remain namespaced
+      expect(merged[0].id).toBe('overview-revenue_chart');
+      expect(merged[0].selector).toBe('#overview-revenue_chart');
+    });
+
+    it('should prefer exact match over namespace suffix match', () => {
+      const manifest: DashboardManifest = {
+        name: 'Test',
+        version: '1.0.0',
+        description: 'Test',
+        pages: [{
+          id: 'page1',
+          title: 'Page 1',
+          components: [
+            { id: 'revenue_chart', label: 'Suffix Match' },
+            { id: 'overview-revenue_chart', label: 'Exact Match' },
+          ],
+        }],
+      };
+
+      const discovered: ComponentDescriptor[] = [
+        { id: 'overview-revenue_chart', type: 'chart', selector: '#orc' },
+      ];
+
+      const merged = mergeWithManifest(discovered, manifest);
+
+      // Exact match should win
+      expect(merged[0].label).toBe('Exact Match');
+    });
+
+    it('should match multiple namespaced components', () => {
+      const discovered: ComponentDescriptor[] = [
+        { id: 'overview-revenue_chart', type: 'chart', selector: '#orc' },
+        { id: 'overview-sales_table', type: 'table', selector: '#ost' },
+      ];
+
+      const merged = mergeWithManifest(discovered, baseManifest);
+
+      expect(merged.find((c) => c.id === 'overview-revenue_chart')?.label).toBe('Revenue Chart');
+      expect(merged.find((c) => c.id === 'overview-sales_table')?.label).toBe('Sales Table');
+    });
+
+    it('should handle nested namespace prefixes', () => {
+      const manifest: DashboardManifest = {
+        name: 'Test',
+        version: '1.0.0',
+        description: 'Test',
+        pages: [{
+          id: 'page1',
+          title: 'Page 1',
+          components: [
+            { id: 'nested_chart', label: 'Nested Chart' },
+          ],
+        }],
+      };
+
+      const discovered: ComponentDescriptor[] = [
+        // Shiny can have deeply nested modules: "parent-child-nested_chart"
+        // Our simple matching only strips the first prefix
+        { id: 'parent-child-nested_chart', type: 'chart', selector: '#pcnc' },
+      ];
+
+      const merged = mergeWithManifest(discovered, manifest);
+
+      // Should match "parent-child-nested_chart" → "child-nested_chart" (doesn't match)
+      // This is a limitation - only strips first namespace segment
+      // In this case, it won't match unless manifest has "child-nested_chart"
+      expect(merged[0].label).toBeUndefined();
+    });
+
+    it('should not match if suffix does not exist in manifest', () => {
+      const discovered: ComponentDescriptor[] = [
+        { id: 'overview-unknown_component', type: 'chart', selector: '#ouc' },
+      ];
+
+      const merged = mergeWithManifest(discovered, baseManifest);
+
+      // No match, so no enrichment
+      expect(merged[0].label).toBeUndefined();
+      expect(merged[0].description).toBeUndefined();
     });
   });
 

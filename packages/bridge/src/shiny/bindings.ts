@@ -97,7 +97,48 @@ export function isShinyInitialized(): boolean {
 // =============================================================================
 
 /**
+ * Gets the binding type for an element from its data attribute or class.
+ */
+function getBindingType(element: HTMLElement, direction: 'input' | 'output'): string {
+  // Try data-input-type or data-output-type attribute
+  const dataType = element.dataset[direction === 'input' ? 'inputType' : 'outputType'];
+  if (dataType) {
+    return dataType;
+  }
+
+  // Try to infer from class names
+  const classList = Array.from(element.classList);
+
+  // Check for specific Shiny classes
+  for (const cls of classList) {
+    if (cls.startsWith('shiny-') && cls !== 'shiny-bound-input' && cls !== 'shiny-bound-output') {
+      return cls;
+    }
+  }
+
+  // Check for library-specific classes
+  if (classList.includes('js-plotly-plot') || classList.includes('plotly')) {
+    return 'plotly';
+  }
+  if (classList.includes('datatables')) {
+    return 'datatables';
+  }
+  if (classList.includes('html-widget')) {
+    // Check for specific widget types
+    if (element.querySelector('.js-plotly-plot')) return 'plotly';
+    if (element.querySelector('.leaflet')) return 'leaflet';
+    if (element.querySelector('.echarts4r')) return 'echarts4r';
+  }
+
+  // Default based on direction
+  return direction === 'input' ? 'shiny.input' : 'shiny.output';
+}
+
+/**
  * Discovers all Shiny input bindings.
+ *
+ * Uses DOM elements with the `.shiny-bound-input` class which are
+ * elements that Shiny has bound to input handlers.
  *
  * @returns Array of discovered input bindings
  *
@@ -116,23 +157,19 @@ export function discoverInputBindings(): ShinyBinding[] {
   }
 
   const bindings: ShinyBinding[] = [];
-  const entries = shiny.inputBindings.getBindings();
+  const elements = document.querySelectorAll<HTMLElement>('.shiny-bound-input');
 
-  for (const entry of entries) {
-    // Skip entries without a valid element
-    if (!entry.el) {
-      continue;
-    }
-    const id = entry.el.id;
+  for (const element of elements) {
+    const id = element.id;
     if (!id) {
       continue;
     }
 
     bindings.push({
       id,
-      bindingType: entry.binding.name,
+      bindingType: getBindingType(element, 'input'),
       direction: 'input',
-      element: entry.el,
+      element,
     });
   }
 
@@ -141,6 +178,9 @@ export function discoverInputBindings(): ShinyBinding[] {
 
 /**
  * Discovers all Shiny output bindings.
+ *
+ * Uses DOM elements with the `.shiny-bound-output` class which are
+ * elements that Shiny has bound to output handlers.
  *
  * @returns Array of discovered output bindings
  *
@@ -159,23 +199,19 @@ export function discoverOutputBindings(): ShinyBinding[] {
   }
 
   const bindings: ShinyBinding[] = [];
-  const entries = shiny.outputBindings.getBindings();
+  const elements = document.querySelectorAll<HTMLElement>('.shiny-bound-output');
 
-  for (const entry of entries) {
-    // Skip entries without a valid element
-    if (!entry.el) {
-      continue;
-    }
-    const id = entry.el.id;
+  for (const element of elements) {
+    const id = element.id;
     if (!id) {
       continue;
     }
 
     bindings.push({
       id,
-      bindingType: entry.binding.name,
+      bindingType: getBindingType(element, 'output'),
       direction: 'output',
-      element: entry.el,
+      element,
     });
   }
 
@@ -204,14 +240,11 @@ export function getInputValue(id: string): unknown {
     return undefined;
   }
 
-  const entries = shiny.inputBindings.getBindings();
-  const entry = entries.find((e) => e.el.id === id);
-
-  if (!entry) {
+  // Find the input element directly by ID
+  const el = document.getElementById(id);
+  if (!el || !el.classList.contains('shiny-bound-input')) {
     return undefined;
   }
-
-  const el = entry.el;
 
   // Handle different input types
   if (el instanceof HTMLInputElement) {
@@ -233,7 +266,7 @@ export function getInputValue(id: string): unknown {
   }
 
   // For other elements, try to get data attribute or return undefined
-  return el.dataset.value;
+  return (el as HTMLElement).dataset.value;
 }
 
 /**

@@ -14,24 +14,72 @@ import type { DashboardManifest, ManifestComponent, ManifestNavigationNode } fro
 // =============================================================================
 
 /**
+ * Manifest component with page ID attached.
+ */
+interface ManifestComponentWithPage extends ManifestComponent {
+  pageId: string;
+}
+
+/**
  * Collects all manifest components from all pages into a map by ID.
+ * Tracks which page each component belongs to for cross-page discovery.
  */
 function collectManifestComponents(
   manifest: DashboardManifest
-): Map<string, ManifestComponent> {
-  const map = new Map<string, ManifestComponent>();
+): Map<string, ManifestComponentWithPage> {
+  const map = new Map<string, ManifestComponentWithPage>();
 
   if (manifest.pages) {
     for (const page of manifest.pages) {
       if (page.components) {
         for (const component of page.components) {
-          map.set(component.id, component);
+          map.set(component.id, { ...component, pageId: page.id });
         }
       }
     }
   }
 
   return map;
+}
+
+/**
+ * Matches a discovered component ID to a manifest component.
+ * Supports Shiny module namespacing where discovered IDs have format "namespace-componentId".
+ *
+ * @param discoveredId - The ID from the discovered component (e.g., "overview-revenue_chart")
+ * @param manifestComponents - Map of manifest components by ID
+ * @returns The matched manifest component or undefined
+ *
+ * @example
+ * // Exact match
+ * matchManifestComponent("revenue_chart", map) // matches manifest id "revenue_chart"
+ *
+ * // Namespace-aware match (Shiny modules)
+ * matchManifestComponent("overview-revenue_chart", map) // matches manifest id "revenue_chart"
+ */
+function matchManifestComponent(
+  discoveredId: string,
+  manifestComponents: Map<string, ManifestComponentWithPage>
+): ManifestComponentWithPage | undefined {
+  // 1. Try exact match first
+  if (manifestComponents.has(discoveredId)) {
+    return manifestComponents.get(discoveredId);
+  }
+
+  // 2. Try namespace-aware suffix matching for Shiny modules
+  // Shiny modules use format: "namespace-componentId" (e.g., "overview-revenue_chart")
+  const separatorIndex = discoveredId.indexOf('-');
+  if (separatorIndex > 0) {
+    const suffix = discoveredId.substring(separatorIndex + 1);
+    if (manifestComponents.has(suffix)) {
+      return manifestComponents.get(suffix);
+    }
+
+    // Also try matching with underscores converted (e.g., "revenue_chart" vs "revenue-chart")
+    // This handles potential naming convention differences
+  }
+
+  return undefined;
 }
 
 /**
@@ -68,12 +116,12 @@ function collectManifestNavigation(
  * Merges a single discovered component with manifest component data.
  *
  * @param discovered - The discovered component
- * @param manifestComponent - The manifest component data
+ * @param manifestComponent - The manifest component data (includes pageId)
  * @returns Merged component descriptor
  */
 export function mergeComponent(
   discovered: ComponentDescriptor,
-  manifestComponent: ManifestComponent
+  manifestComponent: ManifestComponentWithPage
 ): ComponentDescriptor {
   const merged: ComponentDescriptor = {
     ...discovered,
@@ -95,11 +143,20 @@ export function mergeComponent(
     merged.dataBinding = dataBinding;
   }
 
+  // Set page from manifest so agents know which page the component is on
+  if (manifestComponent.pageId) {
+    merged.page = manifestComponent.pageId;
+  }
+
   return merged;
 }
 
 /**
  * Merges discovered components with manifest metadata.
+ *
+ * Uses namespace-aware matching to handle Shiny module IDs:
+ * - Discovered ID "overview-revenue_chart" matches manifest ID "revenue_chart"
+ * - Exact matches are preferred over namespace suffix matches
  *
  * @param discovered - Array of discovered components
  * @param manifest - The dashboard manifest
@@ -117,42 +174,41 @@ export function mergeWithManifest(
   manifest: DashboardManifest
 ): ComponentDescriptor[] {
   const manifestComponents = collectManifestComponents(manifest);
-  const discoveredIds = new Set(discovered.map((c) => c.id));
+  const matchedManifestIds = new Set<string>();
   const result: ComponentDescriptor[] = [];
 
-  // Merge discovered components with manifest data
+  // Merge discovered components with manifest data using namespace-aware matching
   for (const component of discovered) {
-    const manifestComponent = manifestComponents.get(component.id);
+    const manifestComponent = matchManifestComponent(component.id, manifestComponents);
     if (manifestComponent) {
       result.push(mergeComponent(component, manifestComponent));
+      matchedManifestIds.add(manifestComponent.id);
     } else {
       result.push(component);
     }
   }
 
-  // Add manifest-only components (not discovered)
-  for (const [id, manifestComponent] of manifestComponents) {
-    if (!discoveredIds.has(id)) {
-      // Create a component descriptor from manifest-only data
-      const manifestOnlyComponent: ComponentDescriptor = {
-        id: manifestComponent.id,
-        type: manifestComponent.type ?? 'unknown',
-        label: manifestComponent.label,
-        selector: '', // No selector since it wasn't discovered
-        metadata: {
-          manifestOnly: true,
-        },
-      };
-
-      if (manifestComponent.description !== undefined) {
-        manifestOnlyComponent.description = manifestComponent.description;
+  // Note: We intentionally do NOT add manifest-only components that weren't matched.
+  // Components with empty selectors are unusable (filtered out by visibility checks).
+  // If a manifest component wasn't discovered, it either:
+  // 1. Has a namespace mismatch that our matching didn't handle
+  // 2. Doesn't exist in the current page state
+  // 3. Has a typo in the manifest
+  //
+  // In development, log unmatched manifest components for debugging:
+  if (typeof console !== 'undefined' && manifestComponents.size > matchedManifestIds.size) {
+    const unmatchedIds: string[] = [];
+    for (const id of manifestComponents.keys()) {
+      if (!matchedManifestIds.has(id)) {
+        unmatchedIds.push(id);
       }
-
-      if (manifestComponent.dataBinding !== undefined) {
-        manifestOnlyComponent.dataBinding = manifestComponent.dataBinding;
-      }
-
-      result.push(manifestOnlyComponent);
+    }
+    if (unmatchedIds.length > 0) {
+      console.debug(
+        `[ShinyAI] ${unmatchedIds.length} manifest component(s) not matched to discovered components:`,
+        unmatchedIds,
+        'This may indicate namespace mismatches or components not present on current page.'
+      );
     }
   }
 

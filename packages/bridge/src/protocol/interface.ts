@@ -323,37 +323,55 @@ export abstract class BaseDashboardBridge implements DashboardBridge {
     query: string
   ): ComponentMatch[] {
     const results: ComponentMatch[] = [];
-    const lowerQuery = query.toLowerCase();
+
+    // Extract words from query (min 2 chars, alphanumeric only)
+    const queryWords = query
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length >= 2 && /^[a-z0-9]+$/.test(w));
+
+    if (queryWords.length === 0) {
+      return results;
+    }
 
     const searchComponent = (component: ComponentDescriptor): void => {
-      const labelMatch = component.label?.toLowerCase().includes(lowerQuery);
-      const descMatch = component.description
-        ?.toLowerCase()
-        .includes(lowerQuery);
-      const typeMatch = component.type.toLowerCase().includes(lowerQuery);
-      const subtypeMatch = component.subtype
-        ?.toLowerCase()
-        .includes(lowerQuery);
+      // Build searchable text from component
+      const searchText = [
+        component.label,
+        component.description,
+        component.id.replace(/[_-]/g, ' '),
+        component.type,
+        component.subtype,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
 
-      if (labelMatch || descMatch || typeMatch || subtypeMatch) {
-        const isExact = component.label?.toLowerCase() === lowerQuery;
+      // Count word matches
+      const matchedWords = queryWords.filter((w) => searchText.includes(w));
+      const matchRatio = matchedWords.length / queryWords.length;
+
+      // Require at least 40% word match
+      if (matchRatio >= 0.4) {
         results.push({
           component,
-          score: isExact ? 1.0 : labelMatch ? 0.8 : descMatch ? 0.6 : 0.4,
-          matchReason: labelMatch
-            ? `Label matches "${query}"`
-            : descMatch
-              ? `Description matches "${query}"`
-              : typeMatch
-                ? `Type matches "${query}"`
-                : `Subtype matches "${query}"`,
+          score: matchRatio,
+          matchReason: `Matches ${matchedWords.length}/${queryWords.length} words: ${matchedWords.join(', ')}`,
         });
       }
 
-      component.children?.forEach(searchComponent);
+      // Recurse into children
+      if (component.children) {
+        for (const child of component.children) {
+          searchComponent(child);
+        }
+      }
     };
 
-    components.forEach(searchComponent);
+    for (const component of components) {
+      searchComponent(component);
+    }
+
     return results.sort((a, b) => b.score - a.score);
   }
 

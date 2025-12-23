@@ -73,7 +73,11 @@ export async function POST(request: NextRequest) {
     console.log('[chat] Session manager instance:', sharedSessionManager.size, 'sessions');
     const session = sharedSessionManager.getOrCreate(sessionId);
     session.lastActivity = Date.now();
+
+    // Store messages in session for conversation history
+    session.messages = messages;
     console.log('[chat] Session created, total sessions:', sharedSessionManager.size);
+    console.log('[chat] Message history:', session.messages.length, 'messages');
 
     // Create streaming response
     const { readable, writable } = new TransformStream<Uint8Array>();
@@ -90,6 +94,7 @@ export async function POST(request: NextRequest) {
     // Run orchestration in background
     runChat(
       lastMessage.content,
+      messages,
       dashboardContext,
       bridge,
       streamHandler,
@@ -119,7 +124,8 @@ export async function POST(request: NextRequest) {
  */
 async function runChat(
   userMessage: string,
-  dashboardContext: Parameters<typeof orchestrate>[1],
+  messages: { role: string; content: string }[],
+  dashboardContext: Parameters<typeof orchestrate>[2],
   bridge: ServerBridge,
   streamHandler: StreamHandler,
   toolCallQueue: ToolCallQueue,
@@ -127,7 +133,8 @@ async function runChat(
 ): Promise<void> {
   try {
     // Orchestrate - classify intent and get specialist agent
-    const result = await orchestrate(userMessage, dashboardContext);
+    // Pass message history for context-aware classification
+    const result = await orchestrate(userMessage, messages, dashboardContext);
 
     // Handle clarification request
     if (result.requiresClarification) {
@@ -156,11 +163,12 @@ async function runChat(
       return;
     }
 
-    // Build context prompt
+    // Build context prompt with conversation history
     const contextPrompt = buildSpecialistPrompt(
       userMessage,
       result.classification,
-      dashboardContext
+      dashboardContext,
+      messages
     );
 
     const fullPrompt = `${contextPrompt}\n\nUser: ${userMessage}`;

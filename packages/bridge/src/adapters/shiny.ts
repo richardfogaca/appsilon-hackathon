@@ -25,6 +25,7 @@ import type {
   DataSchema,
   DataQuery,
   DataResult,
+  ComponentMatch,
 } from '../protocol/types';
 import { BaseDashboardBridge, type BridgeConfig } from '../protocol/interface';
 import type { DashboardManifest } from '../manifest/types';
@@ -247,6 +248,54 @@ export class ShinyAdapter extends BaseDashboardBridge {
 
     // scrollUtil expects a selector string, not an element
     await scrollUtil(selector, { behavior: 'smooth', block: 'center' });
+  }
+
+  /**
+   * Override searchComponents to search across ALL pages in the manifest.
+   * This enables cross-page component discovery where the agent can find
+   * components on pages the user isn't currently viewing.
+   */
+  async searchComponents(query: string): Promise<ComponentMatch[]> {
+    // Get discovered components from current page
+    const discoveredComponents = await this.getComponents();
+
+    // Build a complete list of all components across all pages
+    const allComponents: ComponentDescriptor[] = [...discoveredComponents];
+    const discoveredIds = new Set(discoveredComponents.map((c) => c.id));
+
+    // Add manifest components from other pages that weren't discovered
+    if (this.manifest?.pages) {
+      for (const page of this.manifest.pages) {
+        if (page.components) {
+          for (const mc of page.components) {
+            // Skip if already discovered (namespace-aware: check both exact and suffix match)
+            const isDiscovered = discoveredIds.has(mc.id) ||
+              Array.from(discoveredIds).some((id) => id.endsWith(`-${mc.id}`));
+
+            if (!isDiscovered) {
+              // Create a ComponentDescriptor from the manifest component
+              const component: ComponentDescriptor = {
+                id: mc.id,
+                type: mc.type ?? 'unknown',
+                selector: `#${mc.id}`,
+                page: page.id,
+                label: mc.label,
+              };
+              if (mc.description !== undefined) {
+                component.description = mc.description;
+              }
+              if (mc.dataBinding !== undefined) {
+                component.dataBinding = mc.dataBinding;
+              }
+              allComponents.push(component);
+            }
+          }
+        }
+      }
+    }
+
+    // Use the parent class's fuzzy matching
+    return this.fuzzyMatchComponents(allComponents, query);
   }
 
   // ===========================================================================

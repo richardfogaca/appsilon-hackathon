@@ -84,33 +84,51 @@ pages:
         label: "Total Revenue (ARR)"
         type: "kpi"
         description: "Sum of all annual recurring revenue for the selected period"
+        dataBinding:
+          source: "sales_data"
+          fields: ["arr"]
 
       - id: "kpi_mrr"
         label: "Monthly Revenue (MRR)"
         type: "kpi"
         description: "Monthly recurring revenue calculated from ARR"
+        dataBinding:
+          source: "sales_data"
+          fields: ["mrr"]
 
       - id: "kpi_customers"
         label: "Active Customers"
         type: "kpi"
         description: "Count of unique customer accounts with transactions"
+        dataBinding:
+          source: "sales_data"
+          fields: ["customer_id"]
 
       - id: "kpi_deals"
         label: "Average Deal Size"
         type: "kpi"
         description: "Mean ARR per transaction"
+        dataBinding:
+          source: "sales_data"
+          fields: ["arr"]
 
       - id: "revenue_chart"
         label: "Revenue Trend"
         type: "chart"
         subtype: "plotly"
         description: "Monthly ARR trend over the selected period"
+        dataBinding:
+          source: "sales_data"
+          fields: ["date", "arr"]
 
       - id: "product_chart"
         label: "Sales by Product"
         type: "chart"
         subtype: "plotly"
         description: "Revenue breakdown by product tier (Enterprise, Pro, Starter)"
+        dataBinding:
+          source: "sales_data"
+          fields: ["product", "arr"]
 
       - id: "recent_activity"
         label: "Recent Transactions"
@@ -125,31 +143,49 @@ pages:
         label: "North America"
         type: "kpi"
         description: "Total ARR from North American customers"
+        dataBinding:
+          source: "sales_data"
+          fields: ["region", "arr"]
 
       - id: "region_emea"
         label: "EMEA"
         type: "kpi"
         description: "Total ARR from Europe, Middle East, and Africa"
+        dataBinding:
+          source: "sales_data"
+          fields: ["region", "arr"]
 
       - id: "region_apac"
         label: "APAC"
         type: "kpi"
         description: "Total ARR from Asia-Pacific region"
+        dataBinding:
+          source: "sales_data"
+          fields: ["region", "arr"]
 
       - id: "region_latam"
         label: "LATAM"
         type: "kpi"
         description: "Total ARR from Latin America"
+        dataBinding:
+          source: "sales_data"
+          fields: ["region", "arr"]
 
       - id: "regional_bar_chart"
         label: "Revenue by Region"
         type: "chart"
         description: "Bar chart comparing regional revenue"
+        dataBinding:
+          source: "sales_data"
+          fields: ["region", "arr"]
 
       - id: "regional_product_chart"
         label: "Regional Product Mix"
         type: "chart"
         description: "Stacked bar chart showing product breakdown by region"
+        dataBinding:
+          source: "sales_data"
+          fields: ["region", "product", "arr"]
 
       - id: "top_performers"
         label: "Top Sales Representatives"
@@ -174,6 +210,9 @@ pages:
         label: "Deal Distribution"
         type: "chart"
         description: "Breakdown of deals by size category"
+        dataBinding:
+          source: "sales_data"
+          fields: ["arr"]
 
   - id: "explorer"
     title: "Data Explorer"

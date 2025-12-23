@@ -9,6 +9,7 @@ import { anthropic } from '@ai-sdk/anthropic';
 import type { DashboardBridge } from '@shiny-ai/bridge';
 import { createLocationTools } from '../../tools/ai-sdk/location';
 import { createIntrospectionTools } from '../../tools/ai-sdk/introspection';
+import { createNavigationTools } from '../../tools/ai-sdk/navigation';
 import { LOCATE_SYSTEM_PROMPT, formatExamplesForPrompt } from './prompts';
 
 const FULL_SYSTEM_PROMPT = `${LOCATE_SYSTEM_PROMPT}
@@ -61,11 +62,14 @@ export const locateAgent = {
   ): Promise<GenerateWithToolsResult> {
     const locationTools = createLocationTools(bridge);
     const introspectionTools = createIntrospectionTools(bridge);
+    const navigationTools = createNavigationTools(bridge);
 
     const tools: Record<string, CoreTool> = {
       ...locationTools,
       getComponents: introspectionTools.getComponents,
       getCurrentContext: introspectionTools.getCurrentContext,
+      navigateTo: navigationTools.navigateTo,
+      getCurrentPath: navigationTools.getCurrentPath,
     };
 
     const result = await generateText({

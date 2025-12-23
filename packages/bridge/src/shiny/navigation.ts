@@ -6,7 +6,6 @@
  */
 
 import type { NavigationNode } from '../protocol/types';
-import { setInputValue } from './bindings';
 
 // =============================================================================
 // Types
@@ -292,26 +291,18 @@ export async function navigateToTab(path: string): Promise<boolean> {
     `a[data-bs-toggle="tab"][data-value="${targetValue}"]`
   );
 
-  if (!link) {
+  if (!link || !(link instanceof HTMLElement)) {
     return false;
   }
 
-  // Find the tabset input ID
-  const tabInputId = findTabInputId(link);
+  // Click the tab directly - this works reliably with both Bootstrap 4/5 and bslib
+  // Using setInputValue doesn't work properly with bslib's Bootstrap 5 navs
+  link.click();
 
-  if (!tabInputId) {
-    // Try to click the tab directly as fallback
-    if (link instanceof HTMLElement) {
-      link.click();
-      return true;
-    }
-    return false;
-  }
+  // Wait for tab content to switch
+  await new Promise((resolve) => setTimeout(resolve, 50));
 
-  // Use Shiny.setInputValue to switch tabs
-  setInputValue(tabInputId, targetValue, { priority: 'event' });
-
-  // If there are nested parts, navigate to them after a short delay
+  // If there are nested parts, navigate to them after tab content loads
   if (parts.length > 1) {
     await new Promise((resolve) => setTimeout(resolve, 100));
     const nestedPath = parts.slice(1).join('/');

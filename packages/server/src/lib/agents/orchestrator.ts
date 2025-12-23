@@ -80,6 +80,14 @@ const DEFAULT_DASHBOARD_CONTEXT: DashboardContext = {
 };
 
 /**
+ * Chat message for conversation history
+ */
+export interface ChatMessage {
+  role: string;
+  content: string;
+}
+
+/**
  * Orchestrate a user request through the agent system
  *
  * 1. Classify intent via Router Agent
@@ -88,24 +96,36 @@ const DEFAULT_DASHBOARD_CONTEXT: DashboardContext = {
  */
 export async function orchestrate(
   userMessage: string,
+  messages: ChatMessage[] = [],
   dashboardContext?: DashboardContext
 ): Promise<OrchestrationResult> {
   // Use default context if none provided
   const context = dashboardContext ?? DEFAULT_DASHBOARD_CONTEXT;
 
   console.log('[orchestrate] Starting, message:', userMessage);
+  console.log('[orchestrate] Message history:', messages.length, 'messages');
   console.log('[orchestrate] Context:', JSON.stringify(context).slice(0, 500));
+
+  // Build conversation history context for classification
+  const historyContext = messages.length > 1
+    ? { conversationHistory: messages.slice(-6) } // Last 6 messages for context
+    : {};
 
   // Classify the intent (cast to Record for compatibility with agents package)
   const classification = await classifyIntent(
     userMessage,
-    context as unknown as Record<string, unknown>
+    { ...context, ...historyContext } as unknown as Record<string, unknown>
   );
 
   console.log('[orchestrate] Classification result:', JSON.stringify(classification));
 
   // Check if clarification is needed
-  if (classification.requiresClarification || classification.intent === 'clarify') {
+  // BUT for "locate" intent, let the agent handle cross-page searching
+  // The locate agent has tools to search across ALL pages, so don't short-circuit
+  if (
+    (classification.requiresClarification || classification.intent === 'clarify') &&
+    classification.intent !== 'locate'
+  ) {
     return {
       classification,
       agent: null,
@@ -115,6 +135,8 @@ export async function orchestrate(
         'Could you please provide more details about what you would like to do?',
     };
   }
+
+  console.log('[orchestrate] Passed clarification check for locate intent');
 
   // Check confidence threshold
   if (classification.confidence < 0.5) {
@@ -138,6 +160,7 @@ export async function orchestrate(
     };
   }
 
+  console.log('[orchestrate] Returning agent:', agent.name, 'requiresClarification: false');
   return {
     classification,
     agent,
@@ -151,7 +174,8 @@ export async function orchestrate(
 export function buildSpecialistPrompt(
   userMessage: string,
   classification: ClassificationResult,
-  dashboardContext?: DashboardContext
+  dashboardContext?: DashboardContext,
+  messages: ChatMessage[] = []
 ): string {
   const context = dashboardContext ?? DEFAULT_DASHBOARD_CONTEXT;
 
@@ -178,6 +202,37 @@ export function buildSpecialistPrompt(
       .map((f) => `${f.label ?? f.id}: ${JSON.stringify(f.value)}`)
       .join(', ');
     contextLines.push(`Active filters: ${filterList}`);
+  }
+
+  // Include visible components so the agent knows what's on screen
+  // Include dataBinding info so DataAgent knows which data source powers each component
+  if (context.visibleComponents && context.visibleComponents.length > 0) {
+    const componentSummary = context.visibleComponents
+      .map((c) => {
+        const name = c.label ?? c.id;
+        const typeInfo = c.type ? ` (${c.type})` : '';
+        const desc = c.description ? ` - ${c.description}` : '';
+        // Include dataBinding if available
+        const binding = (c as { dataBinding?: { source: string; fields: string[] } }).dataBinding;
+        const bindingInfo = binding
+          ? ` [data: ${binding.source}, fields: ${binding.fields.join(', ')}]`
+          : '';
+        return `  - ${name}${typeInfo}${bindingInfo}${desc}`;
+      })
+      .join('\n');
+    contextLines.push(`\nVisible components on current page:\n${componentSummary}`);
+  }
+
+  // Include conversation history for context
+  if (messages.length > 1) {
+    // Include last few exchanges (excluding current message)
+    const recentHistory = messages.slice(-6, -1);
+    if (recentHistory.length > 0) {
+      const historyText = recentHistory
+        .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content.slice(0, 200)}${m.content.length > 200 ? '...' : ''}`)
+        .join('\n');
+      contextLines.push(`\nRecent conversation:\n${historyText}`);
+    }
   }
 
   return contextLines.join('\n');

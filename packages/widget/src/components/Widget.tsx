@@ -84,7 +84,8 @@ export function Widget({
 
       // Level 3+: Add data schema
       if (bridge.supportsDataQueries()) {
-        dashboardContext.dataSchema = await bridge.getDataSchema();
+        const dataSchema = await bridge.getDataSchema();
+        dashboardContext.dataSchema = dataSchema;
       }
 
       console.log('[Widget] Final dashboardContext:', dashboardContext);

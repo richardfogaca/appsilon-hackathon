@@ -5,6 +5,7 @@
  */
 
 import type { StreamHandler } from '../streaming/stream-handler';
+import type { Message } from '@/types';
 
 /**
  * Session data structure
@@ -14,6 +15,8 @@ export interface Session {
   createdAt: number;
   lastActivity: number;
   activeStreamHandler: StreamHandler | null;
+  /** Conversation history for multi-turn context */
+  messages: Message[];
 }
 
 /**
@@ -55,6 +58,7 @@ export class SessionManager {
         createdAt: Date.now(),
         lastActivity: Date.now(),
         activeStreamHandler: null,
+        messages: [],
       };
       this.sessions.set(sessionId, session);
     }
