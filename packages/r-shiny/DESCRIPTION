@@ -1,0 +1,17 @@
+Package: shinyAIAssistant
+Title: AI Assistant Widget for Shiny Dashboards
+Version: 0.1.0
+Authors@R: person("Appsilon", role = c("aut", "cre"), email = "hello@appsilon.com")
+Description: Add an AI-powered chat assistant to any Shiny dashboard.
+    The widget can discover UI components, navigate tabs, highlight elements,
+    and execute custom actions via server-side handlers.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.2.3
+Imports:
+    shiny (>= 1.5.0),
+    jsonlite,
+    yaml
+Suggests:
+    testthat (>= 3.0.0)

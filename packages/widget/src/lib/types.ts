@@ -1,0 +1,206 @@
+/**
+ * Widget Types
+ *
+ * Type definitions for the Chat Widget.
+ */
+
+/**
+ * Widget position on screen
+ */
+export type WidgetPosition = 'bottom-right' | 'bottom-left';
+
+/**
+ * Widget theme
+ */
+export type WidgetTheme = 'light' | 'dark' | 'auto';
+
+/**
+ * Widget feature flags
+ */
+export interface WidgetFeatures {
+  navigation?: boolean;
+  highlighting?: boolean;
+  actions?: boolean;
+  dataQueries?: boolean;
+}
+
+/**
+ * Widget configuration
+ */
+export interface WidgetConfig {
+  apiUrl: string;
+  position?: WidgetPosition;
+  theme?: WidgetTheme;
+  features?: WidgetFeatures;
+  sessionId?: string;
+}
+
+/**
+ * Message role
+ */
+export type MessageRole = 'user' | 'assistant' | 'system';
+
+/**
+ * Message in conversation
+ */
+export interface Message {
+  id: string;
+  role: MessageRole;
+  content: string;
+  timestamp: number;
+  isStreaming?: boolean;
+  toolCalls?: ToolCallEvent[];
+}
+
+/**
+ * Token usage information
+ */
+export interface TokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+}
+
+/**
+ * SSE Event: text-delta
+ */
+export interface TextDeltaEvent {
+  type: 'text-delta';
+  textDelta: string;
+}
+
+/**
+ * SSE Event: tool-call
+ */
+export interface ToolCallEvent {
+  type: 'tool-call';
+  toolCallId: string;
+  toolName: string;
+  args: Record<string, unknown>;
+}
+
+/**
+ * SSE Event: tool-result
+ */
+export interface ToolResultEvent {
+  type: 'tool-result';
+  toolCallId: string;
+  result: unknown;
+}
+
+/**
+ * SSE Event: finish
+ */
+export interface FinishEvent {
+  type: 'finish';
+  finishReason: string;
+  usage?: TokenUsage;
+}
+
+/**
+ * SSE Event: error
+ */
+export interface ErrorEvent {
+  type: 'error';
+  error: {
+    code: string;
+    message: string;
+    retryAfter?: number;
+  };
+}
+
+/**
+ * All SSE event types
+ */
+export type SSEEvent =
+  | TextDeltaEvent
+  | ToolCallEvent
+  | ToolResultEvent
+  | FinishEvent
+  | ErrorEvent;
+
+/**
+ * Tool execution result
+ */
+export interface ToolResult {
+  toolCallId: string;
+  success: boolean;
+  result?: unknown;
+  error?: string;
+}
+
+/**
+ * Chat state
+ */
+export interface ChatState {
+  messages: Message[];
+  isStreaming: boolean;
+  error: ErrorEvent | null;
+  pendingToolCalls: ToolCallEvent[];
+}
+
+/**
+ * Component descriptor from bridge
+ */
+export interface ComponentDescriptor {
+  id: string;
+  type: string;
+  subtype?: string;
+  label?: string;
+  description?: string;
+  selector: string;
+  page?: string;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Filter state from bridge
+ */
+export interface FilterState {
+  id: string;
+  value?: unknown;
+  label?: string;
+}
+
+/**
+ * Dashboard context for API requests
+ */
+export interface DashboardContext {
+  currentPath: string;
+  availableComponents?: ComponentDescriptor[];
+  visibleComponents?: ComponentDescriptor[];
+  activeFilters?: Record<string, unknown>;
+  availableActions?: unknown[];
+  dataSchema?: { sources?: unknown[] };
+  dataSamples?: Record<string, unknown[]>;
+  manifestId?: string;
+  user?: { id: string; role?: string };
+}
+
+/**
+ * API request message
+ */
+export interface APIMessage {
+  role: 'user' | 'assistant' | 'system' | 'tool';
+  content: string;
+  tool_call_id?: string;
+}
+
+/**
+ * Chat API request body
+ */
+export interface ChatRequest {
+  messages: APIMessage[];
+  dashboardContext: DashboardContext;
+  config?: {
+    temperature?: number;
+    maxTokens?: number;
+  };
+}
+
+/**
+ * Tool result API request body
+ */
+export interface ToolResultRequest {
+  toolCallId: string;
+  result: unknown;
+}
