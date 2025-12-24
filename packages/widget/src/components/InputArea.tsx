@@ -14,6 +14,7 @@ export interface InputAreaProps {
   disabled?: boolean;
   placeholder?: string;
   className?: string;
+  transcribeUrl?: string;
 }
 
 /**
@@ -34,18 +35,20 @@ export function InputArea({
   disabled = false,
   placeholder = 'Type a message...',
   className,
+  transcribeUrl,
 }: InputAreaProps): React.ReactElement {
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Voice input - auto-sends transcript when user stops speaking
-  const { isSupported: isVoiceSupported, isRecording, startRecording, stopRecording } =
+  const { isSupported: isVoiceSupported, isRecording, isTranscribing, startRecording, stopRecording } =
     useSpeechRecognition({
       onTranscript: (transcript) => {
         if (transcript && !disabled) {
           onSend(transcript);
         }
       },
+      transcribeUrl,
     });
 
   const handleSend = useCallback(() => {
@@ -130,18 +133,23 @@ export function InputArea({
         <button
           type="button"
           onClick={handleMicClick}
-          disabled={disabled}
+          disabled={disabled || isTranscribing}
           className={clsx(
             'shiny-ai-mic-button',
             'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
             'border border-input bg-background',
             'hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
             'disabled:cursor-not-allowed disabled:opacity-50',
-            isRecording && 'shiny-ai-mic-recording'
+            isRecording && 'shiny-ai-mic-recording',
+            isTranscribing && 'shiny-ai-mic-transcribing'
           )}
-          aria-label={isRecording ? 'Stop recording' : 'Start voice input'}
+          aria-label={isTranscribing ? 'Transcribing...' : isRecording ? 'Stop recording' : 'Start voice input'}
         >
-          <MicIcon className="h-5 w-5" isRecording={isRecording} />
+          {isTranscribing ? (
+            <TranscribingIcon className="h-5 w-5" />
+          ) : (
+            <MicIcon className="h-5 w-5" isRecording={isRecording} />
+          )}
         </button>
       )}
     </div>
@@ -187,6 +195,29 @@ function MicIcon({ className, isRecording }: { className?: string; isRecording?:
       {/* Base */}
       <line x1="12" y1="19" x2="12" y2="22" />
       <line x1="8" y1="22" x2="16" y2="22" />
+    </svg>
+  );
+}
+
+function TranscribingIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#3b82f6"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={clsx(className, 'animate-pulse')}
+      aria-hidden="true"
+    >
+      {/* Audio waveform lines */}
+      <line x1="4" y1="12" x2="4" y2="12" />
+      <line x1="8" y1="8" x2="8" y2="16" />
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="16" y1="8" x2="16" y2="16" />
+      <line x1="20" y1="12" x2="20" y2="12" />
     </svg>
   );
 }

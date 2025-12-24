@@ -174,6 +174,7 @@ export function Widget({
         <InputArea
           onSend={handleSend}
           disabled={isStreaming}
+          transcribeUrl={apiUrl.replace('/chat', '/transcribe')}
         />
       </ChatPanel>
     </div>
