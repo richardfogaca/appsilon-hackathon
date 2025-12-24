@@ -14,6 +14,12 @@ export interface ChatPanelProps {
   title?: string;
   children: React.ReactNode;
   className?: string;
+  /** Whether voice mode (auto-play TTS) is enabled */
+  voiceModeEnabled?: boolean;
+  /** Callback when voice mode is toggled */
+  onVoiceModeToggle?: (enabled: boolean) => void;
+  /** Whether audio is currently playing */
+  isSpeaking?: boolean;
 }
 
 /**
@@ -38,6 +44,9 @@ export function ChatPanel({
   title = 'AI Assistant',
   children,
   className,
+  voiceModeEnabled = false,
+  onVoiceModeToggle,
+  isSpeaking = false,
 }: ChatPanelProps): React.ReactElement | null {
   if (!isOpen) {
     return null;
@@ -61,14 +70,33 @@ export function ChatPanel({
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3">
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close chat"
-          className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-        >
-          <CloseIcon className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-1">
+          {/* Voice Mode Toggle */}
+          {onVoiceModeToggle && (
+            <button
+              type="button"
+              onClick={() => onVoiceModeToggle(!voiceModeEnabled)}
+              aria-label={voiceModeEnabled ? 'Disable voice mode' : 'Enable voice mode'}
+              aria-pressed={voiceModeEnabled}
+              className={clsx(
+                'rounded-md p-1 focus:outline-none focus:ring-2 focus:ring-primary',
+                voiceModeEnabled
+                  ? 'text-primary hover:bg-primary/10'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              )}
+            >
+              <SpeakerIcon className="h-5 w-5" isActive={voiceModeEnabled} isSpeaking={isSpeaking} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close chat"
+            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            <CloseIcon className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       {/* Content */}
@@ -94,6 +122,43 @@ function CloseIcon({ className }: { className?: string }) {
     >
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function SpeakerIcon({
+  className,
+  isActive,
+  isSpeaking,
+}: {
+  className?: string;
+  isActive?: boolean;
+  isSpeaking?: boolean;
+}) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={clsx(className, isSpeaking && 'animate-pulse')}
+      aria-hidden="true"
+    >
+      {/* Speaker base */}
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      {/* Sound waves - shown when active */}
+      {isActive ? (
+        <>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </>
+      ) : (
+        /* Muted line when off */
+        <line x1="23" y1="9" x2="17" y2="15" />
+      )}
     </svg>
   );
 }

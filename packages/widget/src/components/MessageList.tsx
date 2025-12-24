@@ -7,10 +7,14 @@
 import React, { useRef, useEffect } from 'react';
 import clsx from 'clsx';
 import { MessageItem } from './MessageItem';
+import type { AudioState } from '../hooks/useChat';
 
 interface DisplayMessage {
+  id?: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
+  audioState?: AudioState;
+  audioUrl?: string;
 }
 
 export interface MessageListProps {
@@ -18,6 +22,10 @@ export interface MessageListProps {
   streamingContent?: string;
   isStreaming?: boolean;
   className?: string;
+  voiceModeEnabled?: boolean;
+  onAudioPlay?: (messageId: string) => void;
+  onAudioPause?: (messageId: string) => void;
+  onAudioEnded?: (messageId: string) => void;
 }
 
 /**
@@ -38,6 +46,10 @@ export function MessageList({
   streamingContent,
   isStreaming = false,
   className,
+  voiceModeEnabled = false,
+  onAudioPlay,
+  onAudioPause,
+  onAudioEnded,
 }: MessageListProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null);
   const shouldAutoScroll = useRef(true);
@@ -93,9 +105,15 @@ export function MessageList({
         <div className="flex flex-col gap-1 py-4">
           {allMessages.map((message, index) => (
             <MessageItem
-              key={index}
+              key={message.id ?? index}
               message={message}
               isStreaming={isStreaming && index === allMessages.length - 1 && message.role === 'assistant'}
+              voiceModeEnabled={voiceModeEnabled}
+              audioState={message.audioState}
+              audioUrl={message.audioUrl}
+              onAudioPlay={message.id ? () => onAudioPlay?.(message.id!) : undefined}
+              onAudioPause={message.id ? () => onAudioPause?.(message.id!) : undefined}
+              onAudioEnded={message.id ? () => onAudioEnded?.(message.id!) : undefined}
             />
           ))}
         </div>

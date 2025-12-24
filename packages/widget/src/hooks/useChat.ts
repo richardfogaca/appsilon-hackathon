@@ -14,11 +14,15 @@ import { parseSSEEvent } from '../lib/sse-parser';
 import { executeToolCall } from '../lib/tool-executor';
 import type { DashboardContext } from '../lib/types';
 
-interface ChatMessage {
+export type AudioState = 'generating' | 'ready' | 'playing' | 'paused' | 'error';
+
+export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
+  audioState?: AudioState;
+  audioUrl?: string;
 }
 
 export interface UseChatOptions {
@@ -36,6 +40,7 @@ export interface UseChatReturn {
   sendMessage: (content: string) => Promise<void>;
   clearMessages: () => void;
   regenerateSession: () => void;
+  updateMessageAudio: (messageId: string, audioState: AudioState, audioUrl?: string) => void;
 }
 
 function generateId(): string {
@@ -216,6 +221,19 @@ export function useChat(options: UseChatOptions): UseChatReturn {
     accumulatedTextRef.current = '';
   }, []);
 
+  const updateMessageAudio = useCallback(
+    (messageId: string, audioState: AudioState, audioUrl?: string) => {
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === messageId
+            ? { ...msg, audioState, ...(audioUrl !== undefined && { audioUrl }) }
+            : msg
+        )
+      );
+    },
+    []
+  );
+
   return {
     messages,
     isStreaming,
@@ -225,5 +243,6 @@ export function useChat(options: UseChatOptions): UseChatReturn {
     sendMessage,
     clearMessages,
     regenerateSession,
+    updateMessageAudio,
   };
 }

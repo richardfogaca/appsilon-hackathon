@@ -1,13 +1,16 @@
 /**
  * MessageItem
  *
- * Single message display with markdown rendering.
+ * Single message display with markdown rendering and optional audio player.
  */
 
 import React from 'react';
 import clsx from 'clsx';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { AudioPlayer } from './AudioPlayer';
+import { TranscriptionToggle } from './TranscriptionToggle';
+import type { AudioState } from '../hooks/useChat';
 
 interface DisplayMessage {
   role: 'user' | 'assistant' | 'system';
@@ -18,6 +21,13 @@ export interface MessageItemProps {
   message: DisplayMessage;
   isStreaming?: boolean;
   className?: string;
+  // Audio props for voice mode
+  voiceModeEnabled?: boolean;
+  audioState?: AudioState;
+  audioUrl?: string;
+  onAudioPlay?: () => void;
+  onAudioPause?: () => void;
+  onAudioEnded?: () => void;
 }
 
 /**
@@ -35,8 +45,18 @@ export function MessageItem({
   message,
   isStreaming = false,
   className,
+  voiceModeEnabled = false,
+  audioState,
+  audioUrl,
+  onAudioPlay,
+  onAudioPause,
+  onAudioEnded,
 }: MessageItemProps): React.ReactElement {
   const isUser = message.role === 'user';
+  const isAssistant = message.role === 'assistant';
+
+  // Determine if we should show audio UI (voice mode enabled for assistant messages)
+  const showAudioUI = voiceModeEnabled && isAssistant && !isStreaming;
 
   return (
     <div
@@ -63,7 +83,7 @@ export function MessageItem({
       {/* Content */}
       <div
         className={clsx(
-          'flex max-w-[80%] flex-col gap-1 rounded-lg px-3 py-2',
+          'flex max-w-[80%] flex-col gap-2 rounded-lg px-3 py-2',
           isUser
             ? 'bg-primary text-primary-foreground'
             : 'bg-muted text-foreground'
@@ -71,7 +91,29 @@ export function MessageItem({
       >
         {isStreaming && !message.content ? (
           <ThinkingIndicator />
+        ) : showAudioUI ? (
+          // Voice mode: show audio UI with transcription toggle
+          <>
+            {audioState === 'generating' ? (
+              <GeneratingSpeechIndicator />
+            ) : audioUrl ? (
+              <AudioPlayer
+                audioUrl={audioUrl}
+                autoPlay={audioState === 'ready'}
+                onPlayStateChange={(isPlaying) => {
+                  if (isPlaying) {
+                    onAudioPlay?.();
+                  } else {
+                    onAudioPause?.();
+                  }
+                }}
+                onEnded={onAudioEnded}
+              />
+            ) : null}
+            <TranscriptionToggle content={message.content} />
+          </>
         ) : (
+          // Normal mode: show text content
           <>
             <div className="prose prose-sm dark:prose-invert max-w-none">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -79,9 +121,7 @@ export function MessageItem({
               </ReactMarkdown>
             </div>
 
-            {isStreaming && (
-              <StreamingIndicator />
-            )}
+            {isStreaming && <StreamingIndicator />}
           </>
         )}
       </div>
@@ -124,6 +164,35 @@ function ThinkingIndicator(): React.ReactElement {
         />
       </svg>
       <span className="text-sm">Thinking...</span>
+    </div>
+  );
+}
+
+function GeneratingSpeechIndicator(): React.ReactElement {
+  return (
+    <div className="flex items-center gap-2 text-muted-foreground py-1" aria-label="Generating speech">
+      <svg
+        className="h-4 w-4 animate-spin"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <circle
+          className="opacity-25"
+          cx="12"
+          cy="12"
+          r="10"
+          stroke="currentColor"
+          strokeWidth="4"
+        />
+        <path
+          className="opacity-75"
+          fill="currentColor"
+          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+        />
+      </svg>
+      <span className="text-sm">Generating speech...</span>
     </div>
   );
 }

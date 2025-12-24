@@ -4,7 +4,7 @@
  * Main AI Assistant widget component that combines all pieces.
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import clsx from 'clsx';
 import { useChat } from '../hooks/useChat';
 import { useBridge } from '../providers/BridgeProvider';
@@ -14,6 +14,8 @@ import { MessageList } from './MessageList';
 import { InputArea } from './InputArea';
 import { ErrorDisplay } from './ErrorDisplay';
 import type { WidgetPosition, WidgetTheme, DashboardContext } from '../lib/types';
+
+const VOICE_MODE_STORAGE_KEY = 'shiny-ai-voice-mode';
 
 export interface WidgetProps {
   apiUrl: string;
@@ -53,6 +55,23 @@ export function Widget({
 }: WidgetProps): React.ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const { bridge } = useBridge();
+
+  // Voice mode state (persisted to localStorage)
+  const [voiceModeEnabled, setVoiceModeEnabled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem(VOICE_MODE_STORAGE_KEY) === 'true';
+  });
+
+  const handleVoiceModeToggle = useCallback((enabled: boolean) => {
+    setVoiceModeEnabled(enabled);
+    localStorage.setItem(VOICE_MODE_STORAGE_KEY, String(enabled));
+  }, []);
+
+  // TTS endpoint URL
+  const speakUrl = apiUrl.replace('/chat', '/speak');
+
+  // Track last message count to detect new messages
+  const lastMessageCountRef = useRef(0);
 
   // Get dashboard context for API requests
   const getDashboardContext = useCallback(async (): Promise<DashboardContext> => {
@@ -102,11 +121,54 @@ export function Widget({
     streamingContent,
     error,
     sendMessage,
+    updateMessageAudio,
   } = useChat({
     apiUrl,
     bridge: bridge ?? undefined,
     getDashboardContext,
   });
+
+  // Derive speaking state from messages (any message is playing audio)
+  const isSpeaking = messages.some((m) => m.audioState === 'playing');
+
+  // Trigger TTS when a new assistant message is added (streaming complete)
+  useEffect(() => {
+    const currentCount = messages.length;
+    const lastCount = lastMessageCountRef.current;
+
+    // Check if a new message was added
+    if (currentCount > lastCount && !isStreaming) {
+      const lastMessage = messages[messages.length - 1];
+      if (lastMessage?.role === 'assistant' && voiceModeEnabled) {
+        const messageId = lastMessage.id;
+
+        // Set state to 'generating' immediately
+        updateMessageAudio(messageId, 'generating');
+
+        // Fetch TTS audio
+        fetch(speakUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: lastMessage.content, voice: 'nova' }),
+        })
+          .then(async (response) => {
+            if (!response.ok) {
+              throw new Error(`TTS failed: ${response.status}`);
+            }
+            const blob = await response.blob();
+            const audioUrl = URL.createObjectURL(blob);
+            updateMessageAudio(messageId, 'ready', audioUrl);
+          })
+          .catch((err) => {
+            console.error('[Widget] TTS error:', err);
+            updateMessageAudio(messageId, 'error');
+          });
+      }
+    }
+
+    lastMessageCountRef.current = currentCount;
+  }, [messages, isStreaming, voiceModeEnabled, speakUrl, updateMessageAudio]);
+
 
   const handleToggle = useCallback(() => {
     setIsOpen((prev) => !prev);
@@ -131,11 +193,36 @@ export function Widget({
     }
   }, [messages, sendMessage]);
 
-  // Convert messages to display format
+  // Convert messages to display format with audio state
   const displayMessages = messages.map((m) => ({
+    id: m.id,
     role: m.role,
     content: m.content,
+    audioState: m.audioState,
+    audioUrl: m.audioUrl,
   }));
+
+  // Audio playback handlers
+  const handleAudioPlay = useCallback(
+    (messageId: string) => {
+      updateMessageAudio(messageId, 'playing');
+    },
+    [updateMessageAudio]
+  );
+
+  const handleAudioPause = useCallback(
+    (messageId: string) => {
+      updateMessageAudio(messageId, 'paused');
+    },
+    [updateMessageAudio]
+  );
+
+  const handleAudioEnded = useCallback(
+    (messageId: string) => {
+      updateMessageAudio(messageId, 'ready');
+    },
+    [updateMessageAudio]
+  );
 
   return (
     <div
@@ -158,11 +245,18 @@ export function Widget({
         onClose={handleClose}
         position={position}
         title={title}
+        voiceModeEnabled={voiceModeEnabled}
+        onVoiceModeToggle={handleVoiceModeToggle}
+        isSpeaking={isSpeaking}
       >
         <MessageList
           messages={displayMessages}
           streamingContent={streamingContent}
           isStreaming={isStreaming}
+          voiceModeEnabled={voiceModeEnabled}
+          onAudioPlay={handleAudioPlay}
+          onAudioPause={handleAudioPause}
+          onAudioEnded={handleAudioEnded}
         />
 
         {error && (
