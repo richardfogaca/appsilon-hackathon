@@ -11,6 +11,7 @@ import type {
   HighlightOptions,
   DataResult,
   ComponentMatch,
+  NavigationMatch,
 } from '@shiny-ai/bridge';
 import type { DashboardContext } from '@/types';
 import { ToolCallQueue } from '../streaming/tool-queue';
@@ -58,6 +59,7 @@ export interface ServerBridge {
   executeAction: (action: DashboardAction) => Promise<{ success: boolean }>;
   queryData: (query: DataQuery) => Promise<DataResult>;
   searchComponents: (query: string) => Promise<ComponentMatch[]>;
+  searchNavigation: (query: string) => Promise<NavigationMatch[]>;
   onEvent: () => () => void;
   introspect: () => Promise<{
     currentPage: string;
@@ -202,12 +204,37 @@ export function createServerBridge(
     },
 
     async executeAction(action: DashboardAction) {
-      toolCallQueue.add('executeAction', {
-        type: action.type,
-        params: action.params,
-        targetComponent: action.targetComponent,
+      const toolCallId = `tc-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+      // Without streamHandler, fall back to queue-only (backwards compat)
+      if (!streamHandler) {
+        toolCallQueue.add('executeAction', {
+          type: action.type,
+          params: action.params,
+          targetComponent: action.targetComponent,
+        });
+        return { success: true };
+      }
+
+      // Stream tool call to client and wait for execution result
+      await streamHandler.writeEvent({
+        type: 'tool-call',
+        toolCallId,
+        toolName: 'executeAction',
+        args: {
+          type: action.type,
+          params: action.params,
+          targetComponent: action.targetComponent,
+        },
       });
-      return { success: true };
+
+      try {
+        const result = await streamHandler.waitForToolResult(toolCallId, 10000);
+        return result as { success: boolean; message?: string; error?: string };
+      } catch (error) {
+        console.error('[ServerBridge.executeAction] Failed:', error);
+        return { success: false, error: String(error) };
+      }
     },
 
     async queryData(query: DataQuery): Promise<DataResult> {
@@ -280,6 +307,34 @@ export function createServerBridge(
         return Array.isArray(matches) ? matches : [];
       } catch (error) {
         console.error(`[ServerBridge.searchComponents] Failed for ${toolCallId}:`, error);
+        return [];
+      }
+    },
+
+    async searchNavigation(query: string): Promise<NavigationMatch[]> {
+      // Generate unique tool call ID
+      const toolCallId = `tc-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+      // Without streamHandler, fall back to empty (backwards compat)
+      if (!streamHandler) {
+        return [];
+      }
+
+      // Stream tool call to client immediately
+      await streamHandler.writeEvent({
+        type: 'tool-call',
+        toolCallId,
+        toolName: 'searchNavigation',
+        args: { query },
+      });
+
+      // Wait for client to execute and respond (30 second timeout)
+      try {
+        const result = await streamHandler.waitForToolResult(toolCallId, 30000);
+        const matches = result as NavigationMatch[];
+        return Array.isArray(matches) ? matches : [];
+      } catch (error) {
+        console.error(`[ServerBridge.searchNavigation] Failed for ${toolCallId}:`, error);
         return [];
       }
     },

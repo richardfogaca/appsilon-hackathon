@@ -67,6 +67,11 @@ export function MessageList({
       role: 'assistant',
       content: streamingContent,
     });
+  } else if (isStreaming && !streamingContent) {
+    allMessages.push({
+      role: 'assistant',
+      content: '',
+    });
   }
 
   return (

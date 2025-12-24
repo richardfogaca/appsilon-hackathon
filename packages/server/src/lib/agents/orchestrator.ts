@@ -21,7 +21,7 @@ import type { DashboardContext } from '@/types';
 /**
  * Agent interface - minimal interface for Agents
  * Supports both basic generate() and tool-enabled generateWithTools()
- * Also supports streaming variants for real-time response streaming
+ * Also supports streaming for non-tool agents (explainAgent)
  */
 export interface Agent {
   name: string;
@@ -31,10 +31,6 @@ export interface Agent {
     bridge: DashboardBridge
   ) => Promise<GenerateWithToolsResult>;
   stream?: (message: string) => AsyncGenerator<string>;
-  streamWithTools?: (
-    message: string,
-    bridge: DashboardBridge
-  ) => AsyncGenerator<string>;
 }
 
 /**
@@ -49,13 +45,6 @@ export function supportsTools(agent: Agent): agent is Agent & Required<Pick<Agen
  */
 export function supportsStreaming(agent: Agent): agent is Agent & Required<Pick<Agent, 'stream'>> {
   return typeof agent.stream === 'function';
-}
-
-/**
- * Check if agent supports streaming with tools
- */
-export function supportsStreamingWithTools(agent: Agent): agent is Agent & Required<Pick<Agent, 'streamWithTools'>> {
-  return typeof agent.streamWithTools === 'function';
 }
 
 /**

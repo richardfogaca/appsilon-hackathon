@@ -69,14 +69,20 @@ export function MessageItem({
             : 'bg-muted text-foreground'
         )}
       >
-        <div className="prose prose-sm dark:prose-invert max-w-none">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-            {message.content}
-          </ReactMarkdown>
-        </div>
+        {isStreaming && !message.content ? (
+          <ThinkingIndicator />
+        ) : (
+          <>
+            <div className="prose prose-sm dark:prose-invert max-w-none">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {message.content}
+              </ReactMarkdown>
+            </div>
 
-        {isStreaming && (
-          <StreamingIndicator />
+            {isStreaming && (
+              <StreamingIndicator />
+            )}
+          </>
         )}
       </div>
     </div>
@@ -90,5 +96,34 @@ function StreamingIndicator(): React.ReactElement {
       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current [animation-delay:-0.15s]" />
       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current" />
     </span>
+  );
+}
+
+function ThinkingIndicator(): React.ReactElement {
+  return (
+    <div className="flex items-center gap-2 text-muted-foreground py-1" aria-label="Thinking">
+      <svg
+        className="h-4 w-4 animate-spin"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <circle
+          className="opacity-25"
+          cx="12"
+          cy="12"
+          r="10"
+          stroke="currentColor"
+          strokeWidth="4"
+        />
+        <path
+          className="opacity-75"
+          fill="currentColor"
+          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+        />
+      </svg>
+      <span className="text-sm">Thinking...</span>
+    </div>
   );
 }

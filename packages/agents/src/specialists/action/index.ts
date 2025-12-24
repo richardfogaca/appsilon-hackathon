@@ -4,7 +4,7 @@
  * Specialist agent for executing dashboard actions.
  */
 
-import { generateText, streamText, type CoreTool, type ToolResultPart } from 'ai';
+import { generateText, type CoreTool, type ToolResultPart } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import type { DashboardBridge } from '@shiny-ai/bridge';
 import { createActionTools } from '../../tools/ai-sdk/action';
@@ -88,43 +88,6 @@ export const actionAgent = {
     };
   },
 
-  async *stream(message: string): AsyncGenerator<string> {
-    const result = streamText({
-      model: anthropic('claude-haiku-4-5-20251001'),
-      system: FULL_SYSTEM_PROMPT,
-      prompt: message,
-    });
-
-    for await (const chunk of result.textStream) {
-      yield chunk;
-    }
-  },
-
-  async *streamWithTools(
-    message: string,
-    bridge: DashboardBridge
-  ): AsyncGenerator<string> {
-    const actionTools = createActionTools(bridge);
-    const introspectionTools = createIntrospectionTools(bridge);
-
-    const tools: Record<string, CoreTool> = {
-      ...actionTools,
-      getComponents: introspectionTools.getComponents,
-      getCurrentContext: introspectionTools.getCurrentContext,
-    };
-
-    const result = streamText({
-      model: anthropic('claude-haiku-4-5-20251001'),
-      system: FULL_SYSTEM_PROMPT,
-      prompt: message,
-      tools,
-      maxSteps: 5,
-    });
-
-    for await (const chunk of result.textStream) {
-      yield chunk;
-    }
-  },
 };
 
 export { ACTION_SYSTEM_PROMPT, ACTION_EXAMPLES, formatExamplesForPrompt } from './prompts';

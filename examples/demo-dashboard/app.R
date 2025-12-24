@@ -194,7 +194,32 @@ server <- function(input, output, session) {
       end_date <- as.Date(params$end)
 
       if (is.na(start_date) || is.na(end_date)) {
-        return(list(success = FALSE, error = "Invalid date format"))
+        return(list(success = FALSE, error = "Invalid date format. Use YYYY-MM-DD format."))
+      }
+
+      # Validate dates are within allowed range (dateRangeInput has min/max constraints)
+      if (start_date < DATE_MIN || start_date > DATE_MAX) {
+        return(list(
+          success = FALSE,
+          error = paste0(
+            "Start date ", start_date, " is outside the available data range. ",
+            "Data is available from ", DATE_MIN, " to ", DATE_MAX, "."
+          )
+        ))
+      }
+
+      if (end_date < DATE_MIN || end_date > DATE_MAX) {
+        return(list(
+          success = FALSE,
+          error = paste0(
+            "End date ", end_date, " is outside the available data range. ",
+            "Data is available from ", DATE_MIN, " to ", DATE_MAX, "."
+          )
+        ))
+      }
+
+      if (start_date > end_date) {
+        return(list(success = FALSE, error = "Start date must be before end date."))
       }
 
       updateDateRangeInput(session, "date_filter", start = start_date, end = end_date)

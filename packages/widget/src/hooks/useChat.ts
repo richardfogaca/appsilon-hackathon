@@ -101,6 +101,10 @@ export function useChat(options: UseChatOptions): UseChatReturn {
       };
       setMessages((prev) => [...prev, userMessage]);
 
+      // Allow React to render the thinking indicator before making the API call
+      // Use a small delay to ensure the thinking indicator is visible
+      // await new Promise((resolve) => setTimeout(resolve, 50));
+
       try {
         // Get dashboard context if available
         let dashboardContext: DashboardContext | undefined;

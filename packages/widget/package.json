@@ -18,7 +18,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "build:standalone": "vite build --config vite.standalone.config.ts",
+    "build:standalone": "vite build --config vite.standalone.config.ts && cp dist-standalone/* ../r-shiny/inst/www/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -6,7 +6,7 @@
 
 import { NextRequest } from 'next/server';
 import { chatRequestSchema } from '@/lib/validation/schemas';
-import { orchestrate, buildSpecialistPrompt, supportsTools, supportsStreaming, supportsStreamingWithTools } from '@/lib/agents/orchestrator';
+import { orchestrate, buildSpecialistPrompt, supportsTools, supportsStreaming } from '@/lib/agents/orchestrator';
 import { createServerBridge, type ServerBridge } from '@/lib/agents/context-builder';
 import { sharedSessionManager } from '@/lib/session/manager';
 import { RateLimiter } from '@/lib/session/rate-limiter';
@@ -173,28 +173,10 @@ async function runChat(
 
     const fullPrompt = `${contextPrompt}\n\nUser: ${userMessage}`;
 
-    // Prefer streaming methods for real-time response
-    if (supportsStreamingWithTools(agent)) {
-      // Stream with tools - real-time streaming from AI model
-      for await (const chunk of agent.streamWithTools(
-        fullPrompt,
-        bridge as unknown as import('@shiny-ai/bridge').DashboardBridge
-      )) {
-        await streamHandler.writeEvent({
-          type: 'text-delta',
-          textDelta: chunk,
-        });
-      }
-    } else if (supportsStreaming(agent)) {
-      // Stream without tools
-      for await (const chunk of agent.stream(fullPrompt)) {
-        await streamHandler.writeEvent({
-          type: 'text-delta',
-          textDelta: chunk,
-        });
-      }
-    } else if (supportsTools(agent)) {
-      // Fallback: blocking generate with tools
+    // For tool-capable agents, use blocking generateWithTools to keep stream open
+    // for client-side tool execution round-trip. streamText() with maxSteps
+    // executes tools server-side which is incompatible with our client bridge.
+    if (supportsTools(agent)) {
       const response = await agent.generateWithTools(
         fullPrompt,
         bridge as unknown as import('@shiny-ai/bridge').DashboardBridge
@@ -203,6 +185,14 @@ async function runChat(
         await streamHandler.writeEvent({
           type: 'text-delta',
           textDelta: response.text,
+        });
+      }
+    } else if (supportsStreaming(agent)) {
+      // For non-tool agents (explainAgent), use real-time streaming
+      for await (const chunk of agent.stream(fullPrompt)) {
+        await streamHandler.writeEvent({
+          type: 'text-delta',
+          textDelta: chunk,
         });
       }
     } else {

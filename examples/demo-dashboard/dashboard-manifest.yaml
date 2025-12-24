@@ -10,6 +10,9 @@ aiInstructions: |
   When users ask about "performance", default to revenue (ARR) metrics.
   Fiscal quarters: Q1=Jan-Mar, Q2=Apr-Jun, Q3=Jul-Sep, Q4=Oct-Dec.
 
+  IMPORTANT: Sales data is only available for the year 2024 (2024-01-01 to 2024-12-31).
+  Any date filters must be within this range. Dates outside 2024 will be rejected.
+
   Key navigation:
   - Overview: Executive summary with KPIs and trends
   - Regional: Geographic breakdown of sales
@@ -349,17 +352,17 @@ actions:
 
   - id: "set_date_range"
     name: "Set Date Range"
-    description: "Filter all data to a specific date range"
+    description: "Filter all data to a specific date range. IMPORTANT: Data is only available from 2024-01-01 to 2024-12-31. Dates outside this range will be rejected."
     category: "update"
     parameters:
       - name: "start"
         type: "string"
         required: true
-        description: "Start date in YYYY-MM-DD format"
+        description: "Start date in YYYY-MM-DD format (must be between 2024-01-01 and 2024-12-31)"
       - name: "end"
         type: "string"
         required: true
-        description: "End date in YYYY-MM-DD format"
+        description: "End date in YYYY-MM-DD format (must be between 2024-01-01 and 2024-12-31)"
 
   - id: "reset_filters"
     name: "Reset Filters"
