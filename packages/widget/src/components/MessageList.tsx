@@ -61,8 +61,8 @@ export function MessageList({
 
   const allMessages: DisplayMessage[] = [...messages];
 
-  // Add streaming message if content is being streamed
-  if (streamingContent) {
+  // Add streaming message if content is being streamed AND we're still streaming
+  if (streamingContent && isStreaming) {
     allMessages.push({
       role: 'assistant',
       content: streamingContent,

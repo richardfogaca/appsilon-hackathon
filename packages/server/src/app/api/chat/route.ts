@@ -6,7 +6,7 @@
 
 import { NextRequest } from 'next/server';
 import { chatRequestSchema } from '@/lib/validation/schemas';
-import { orchestrate, buildSpecialistPrompt, supportsTools } from '@/lib/agents/orchestrator';
+import { orchestrate, buildSpecialistPrompt, supportsTools, supportsStreaming, supportsStreamingWithTools } from '@/lib/agents/orchestrator';
 import { createServerBridge, type ServerBridge } from '@/lib/agents/context-builder';
 import { sharedSessionManager } from '@/lib/session/manager';
 import { RateLimiter } from '@/lib/session/rate-limiter';
@@ -172,34 +172,47 @@ async function runChat(
     );
 
     const fullPrompt = `${contextPrompt}\n\nUser: ${userMessage}`;
-    let responseText: string;
 
-    // Use generateWithTools if agent supports it, otherwise fall back to generate
-    if (supportsTools(agent)) {
-      // Generate with tools - AI SDK handles multi-turn automatically
-      // Cast bridge to DashboardBridge (ServerBridge implements the same interface)
-      const response = await agent.generateWithTools(
+    // Prefer streaming methods for real-time response
+    if (supportsStreamingWithTools(agent)) {
+      // Stream with tools - real-time streaming from AI model
+      for await (const chunk of agent.streamWithTools(
         fullPrompt,
         bridge as unknown as import('@shiny-ai/bridge').DashboardBridge
-      );
-      responseText = response.text;
-    } else {
-      // Fall back to basic generation
-      const response = await agent.generate(fullPrompt);
-      responseText = response.text;
-    }
-
-    // Stream the response text
-    if (responseText) {
-      // Split into chunks for more natural streaming
-      const chunks = splitIntoChunks(responseText, 20);
-      for (const chunk of chunks) {
+      )) {
         await streamHandler.writeEvent({
           type: 'text-delta',
           textDelta: chunk,
         });
-        // Small delay for natural feel
-        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    } else if (supportsStreaming(agent)) {
+      // Stream without tools
+      for await (const chunk of agent.stream(fullPrompt)) {
+        await streamHandler.writeEvent({
+          type: 'text-delta',
+          textDelta: chunk,
+        });
+      }
+    } else if (supportsTools(agent)) {
+      // Fallback: blocking generate with tools
+      const response = await agent.generateWithTools(
+        fullPrompt,
+        bridge as unknown as import('@shiny-ai/bridge').DashboardBridge
+      );
+      if (response.text) {
+        await streamHandler.writeEvent({
+          type: 'text-delta',
+          textDelta: response.text,
+        });
+      }
+    } else {
+      // Fallback: blocking basic generation
+      const response = await agent.generate(fullPrompt);
+      if (response.text) {
+        await streamHandler.writeEvent({
+          type: 'text-delta',
+          textDelta: response.text,
+        });
       }
     }
 
@@ -226,35 +239,6 @@ async function runChat(
     await streamHandler.close();
     session.activeStreamHandler = null;
   }
-}
-
-/**
- * Split text into chunks for streaming
- */
-function splitIntoChunks(text: string, maxWords: number): string[] {
-  const words = text.split(/(\s+)/);
-  const chunks: string[] = [];
-  let current = '';
-  let wordCount = 0;
-
-  for (const word of words) {
-    current += word;
-    if (!/^\s+$/.test(word)) {
-      wordCount++;
-    }
-
-    if (wordCount >= maxWords) {
-      chunks.push(current);
-      current = '';
-      wordCount = 0;
-    }
-  }
-
-  if (current) {
-    chunks.push(current);
-  }
-
-  return chunks;
 }
 
 /**

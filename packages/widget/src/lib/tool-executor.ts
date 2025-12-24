@@ -4,7 +4,7 @@
  * Maps tool names from the AI to bridge methods and executes them.
  */
 
-import type { DashboardBridge, HighlightOptions } from '@shiny-ai/bridge';
+import type { DashboardBridge, HighlightOptions, DataQuery, QueryFilter, QueryOrderBy, QueryAggregation } from '@shiny-ai/bridge';
 
 interface ToolCallParams {
   toolName: string;
@@ -85,12 +85,22 @@ export async function executeToolCall(
         return await bridge.getAvailableActions();
 
       // Data (Level 3)
-      case 'queryData':
+      case 'queryData': {
         if (!bridge.supportsDataQueries()) {
           return { success: false, error: 'Data queries not supported' };
         }
-        // Args contains query fields directly: source, filters, orderBy, limit, etc.
-        return await bridge.queryData(args as Parameters<typeof bridge.queryData>[0]);
+        const query: DataQuery = {
+          source: args.source as string,
+          select: args.select as string[],
+          filters: args.filters as QueryFilter[] | undefined,
+          groupBy: args.groupBy as string[] | undefined,
+          orderBy: args.orderBy as QueryOrderBy[] | undefined,
+          limit: args.limit as number | undefined,
+          offset: args.offset as number | undefined,
+          aggregations: args.aggregations as QueryAggregation[] | undefined,
+        };
+        return await bridge.queryData(query);
+      }
 
       case 'getDataSchema':
         return await bridge.getDataSchema();

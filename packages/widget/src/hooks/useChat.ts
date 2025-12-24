@@ -30,6 +30,7 @@ export interface UseChatOptions {
 export interface UseChatReturn {
   messages: ChatMessage[];
   isStreaming: boolean;
+  streamingContent: string;
   error: string | null;
   pendingTools: string[];
   sendMessage: (content: string) => Promise<void>;
@@ -69,6 +70,7 @@ export function useChat(options: UseChatOptions): UseChatReturn {
   const { sessionId, regenerate: regenerateSession } = useSession();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [streamingContent, setStreamingContent] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const accumulatedTextRef = useRef('');
@@ -88,6 +90,7 @@ export function useChat(options: UseChatOptions): UseChatReturn {
       setError(null);
       setIsStreaming(true);
       accumulatedTextRef.current = '';
+      setStreamingContent('');
 
       // Add user message
       const userMessage: ChatMessage = {
@@ -140,10 +143,9 @@ export function useChat(options: UseChatOptions): UseChatReturn {
               const event = parseSSEEvent(block);
               if (!event) continue;
 
-              console.log('[useChat] SSE event received:', event.type, event);
-
               if (event.type === 'text-delta') {
                 accumulatedTextRef.current += event.textDelta;
+                setStreamingContent(accumulatedTextRef.current);
               } else if (event.type === 'tool-call' && bridge) {
                 // Execute tool call via bridge and send result back to server
                 const toolCallId = event.toolCallId;
@@ -152,8 +154,6 @@ export function useChat(options: UseChatOptions): UseChatReturn {
 
                 executeToolCall(bridge, { toolName, args })
                   .then(async (result) => {
-                    console.log('[useChat] Tool executed:', toolName, result);
-
                     // Send result back to server to unblock AI
                     try {
                       await apiClient.sendToolResult({
@@ -161,7 +161,6 @@ export function useChat(options: UseChatOptions): UseChatReturn {
                         toolCallId,
                         result,
                       });
-                      console.log('[useChat] Tool result sent:', toolCallId);
                     } catch (sendError) {
                       console.error('[useChat] Failed to send tool result:', sendError);
                     }
@@ -183,20 +182,24 @@ export function useChat(options: UseChatOptions): UseChatReturn {
           }
         }
 
-        // Add assistant message with accumulated text
-        if (accumulatedTextRef.current) {
-          const assistantMessage: ChatMessage = {
-            id: generateId(),
-            role: 'assistant',
-            content: accumulatedTextRef.current,
-            timestamp: Date.now(),
-          };
-          setMessages((prev) => [...prev, assistantMessage]);
-        }
+        // Add assistant message after streaming completes
+        // We delay this with RAF to ensure the streaming preview renders first
+        const finalContent = accumulatedTextRef.current;
+        requestAnimationFrame(() => {
+          if (finalContent) {
+            const assistantMessage: ChatMessage = {
+              id: generateId(),
+              role: 'assistant',
+              content: finalContent,
+              timestamp: Date.now(),
+            };
+            setMessages((prev) => [...prev, assistantMessage]);
+          }
+          setIsStreaming(false);
+        });
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Failed to send message';
         setError(errorMessage);
-      } finally {
         setIsStreaming(false);
       }
     },
@@ -212,6 +215,7 @@ export function useChat(options: UseChatOptions): UseChatReturn {
   return {
     messages,
     isStreaming,
+    streamingContent,
     error,
     pendingTools,
     sendMessage,

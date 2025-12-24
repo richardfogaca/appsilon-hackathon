@@ -4,7 +4,7 @@
  * Specialist agent for querying and analyzing dashboard data.
  */
 
-import { generateText, type CoreTool, type ToolResultPart } from 'ai';
+import { generateText, streamText, type CoreTool, type ToolResultPart } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import type { DashboardBridge } from '@shiny-ai/bridge';
 import { createDataTools } from '../../tools/ai-sdk/data';
@@ -86,6 +86,44 @@ export const dataAgent = {
       })),
       toolResults: result.toolResults,
     };
+  },
+
+  async *stream(message: string): AsyncGenerator<string> {
+    const result = streamText({
+      model: anthropic('claude-haiku-4-5-20251001'),
+      system: FULL_SYSTEM_PROMPT,
+      prompt: message,
+    });
+
+    for await (const chunk of result.textStream) {
+      yield chunk;
+    }
+  },
+
+  async *streamWithTools(
+    message: string,
+    bridge: DashboardBridge
+  ): AsyncGenerator<string> {
+    const dataTools = createDataTools(bridge);
+    const introspectionTools = createIntrospectionTools(bridge);
+
+    const tools: Record<string, CoreTool> = {
+      ...dataTools,
+      getComponents: introspectionTools.getComponents,
+      getCurrentContext: introspectionTools.getCurrentContext,
+    };
+
+    const result = streamText({
+      model: anthropic('claude-haiku-4-5-20251001'),
+      system: FULL_SYSTEM_PROMPT,
+      prompt: message,
+      tools,
+      maxSteps: 5,
+    });
+
+    for await (const chunk of result.textStream) {
+      yield chunk;
+    }
   },
 };
 

@@ -99,6 +99,7 @@ export function Widget({
   const {
     messages,
     isStreaming,
+    streamingContent,
     error,
     sendMessage,
   } = useChat({
@@ -160,6 +161,7 @@ export function Widget({
       >
         <MessageList
           messages={displayMessages}
+          streamingContent={streamingContent}
           isStreaming={isStreaming}
         />
 

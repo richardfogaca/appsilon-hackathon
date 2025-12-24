@@ -4,7 +4,7 @@
  * Specialist agent for explaining dashboard components, charts, and metrics.
  */
 
-import { generateText } from 'ai';
+import { generateText, streamText } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import { EXPLAIN_SYSTEM_PROMPT, formatExamplesForPrompt } from './prompts';
 
@@ -29,6 +29,18 @@ export const explainAgent = {
       prompt: message,
     });
     return { text };
+  },
+
+  async *stream(message: string): AsyncGenerator<string> {
+    const result = streamText({
+      model: anthropic('claude-haiku-4-5-20251001'),
+      system: FULL_SYSTEM_PROMPT,
+      prompt: message,
+    });
+
+    for await (const chunk of result.textStream) {
+      yield chunk;
+    }
   },
 };
 
