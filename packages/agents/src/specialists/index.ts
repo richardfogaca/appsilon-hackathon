@@ -49,6 +49,17 @@ export {
   type GenerateWithToolsResult as DataGenerateWithToolsResult,
 } from './data';
 
+// TourAgent - Generates guided dashboard tours
+export {
+  tourAgent,
+  TOUR_SYSTEM_PROMPT,
+  TOUR_EXAMPLES,
+  formatExamplesForPrompt as formatTourExamples,
+  type TourPlan,
+  type TourStep,
+  type TourAction,
+} from './tour';
+
 // Common type for all generateWithTools results
 export type { GenerateWithToolsResult } from './navigate';
 
@@ -61,6 +72,7 @@ export const specialistAgents = {
   locate: 'LocateAgent',
   action: 'ActionAgent',
   data: 'DataAgent',
+  tour: 'TourAgent',
 } as const;
 
 export type SpecialistAgentType = keyof typeof specialistAgents;

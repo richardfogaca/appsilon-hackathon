@@ -7,13 +7,15 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import clsx from 'clsx';
 import { useChat } from '../hooks/useChat';
+import { useTour } from '../hooks/useTour';
 import { useBridge } from '../providers/BridgeProvider';
 import { FloatingButton } from './FloatingButton';
 import { ChatPanel } from './ChatPanel';
 import { MessageList } from './MessageList';
 import { InputArea } from './InputArea';
 import { ErrorDisplay } from './ErrorDisplay';
-import type { WidgetPosition, WidgetTheme, DashboardContext, MessageContent } from '../lib/types';
+import { TourOverlay } from './TourOverlay';
+import type { WidgetPosition, WidgetTheme, DashboardContext, MessageContent, TourPlan } from '../lib/types';
 
 const VOICE_MODE_STORAGE_KEY = 'shiny-ai-voice-mode';
 
@@ -69,6 +71,19 @@ export function Widget({
 
   // TTS endpoint URL
   const speakUrl = apiUrl.replace('/chat', '/speak');
+
+  // Tour hook
+  const tour = useTour({
+    speakUrl,
+    stepDelay: 1000,
+    voice: 'nova',
+    voiceModeEnabled,
+  });
+
+  // Handle tour plan from API
+  const handleTourPlan = useCallback((plan: TourPlan) => {
+    tour.startTour(plan);
+  }, [tour]);
 
   // Track last message count to detect new messages
   const lastMessageCountRef = useRef(0);
@@ -126,6 +141,7 @@ export function Widget({
     apiUrl,
     bridge: bridge ?? undefined,
     getDashboardContext,
+    onTourPlan: handleTourPlan,
   });
 
   // Derive speaking state from messages (any message is playing audio)
@@ -272,6 +288,14 @@ export function Widget({
           transcribeUrl={apiUrl.replace('/chat', '/transcribe')}
         />
       </ChatPanel>
+
+      {/* Tour overlay */}
+      <TourOverlay
+        state={tour.state}
+        onNext={tour.nextStep}
+        onPrevious={tour.previousStep}
+        onExit={tour.stopTour}
+      />
     </div>
   );
 }

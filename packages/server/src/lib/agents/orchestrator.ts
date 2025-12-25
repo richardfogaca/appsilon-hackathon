@@ -11,6 +11,7 @@ import {
   locateAgent,
   actionAgent,
   dataAgent,
+  tourAgent,
   type ClassificationResult,
   type IntentCategory,
   type GenerateWithToolsResult,
@@ -58,6 +59,7 @@ export const SPECIALIST_AGENTS: Record<string, Agent> = {
   locate: locateAgent,
   action: actionAgent,
   data: dataAgent,
+  tour: tourAgent,
 };
 
 /**

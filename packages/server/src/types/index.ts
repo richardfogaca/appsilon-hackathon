@@ -218,12 +218,39 @@ export interface ErrorEvent {
   };
 }
 
+/**
+ * Tour plan event - sent when a tour is generated
+ */
+export interface TourPlanEvent {
+  type: 'tour-plan';
+  plan: {
+    title: string;
+    totalSteps: number;
+    steps: Array<{
+      stepNumber: number;
+      sectionName: string;
+      narration: string;
+      actions: Array<{
+        type: 'navigate' | 'highlight' | 'scroll' | 'clearHighlights';
+        params: {
+          path?: string;
+          selector?: string;
+          highlightType?: string;
+          label?: string;
+          duration?: number;
+        };
+      }>;
+    }>;
+  };
+}
+
 export type SSEEvent =
   | TextDeltaEvent
   | ToolCallEvent
   | ToolResultEvent
   | FinishEvent
-  | ErrorEvent;
+  | ErrorEvent
+  | TourPlanEvent;
 
 /**
  * Error codes

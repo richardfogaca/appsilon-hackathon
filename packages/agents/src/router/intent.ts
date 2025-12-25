@@ -15,6 +15,7 @@ export const IntentCategory = z.enum([
   'action',
   'locate',
   'data',
+  'tour',
   'clarify',
 ]);
 export type IntentCategory = z.infer<typeof IntentCategory>;
@@ -53,6 +54,7 @@ export const AgentName = z.enum([
   'ActionAgent',
   'LocateAgent',
   'DataAgent',
+  'TourAgent',
   'RouterAgent',
 ]);
 export type AgentName = z.infer<typeof AgentName>;
@@ -66,5 +68,6 @@ export const INTENT_TO_AGENT: Record<IntentCategory, AgentName> = {
   action: 'ActionAgent',
   locate: 'LocateAgent',
   data: 'DataAgent',
+  tour: 'TourAgent',
   clarify: 'RouterAgent',
 };

@@ -12,7 +12,7 @@ import { useToolExecution } from './useToolExecution';
 import { createChatApiClient, type ChatApiClient } from '../lib/api-client';
 import { parseSSEEvent } from '../lib/sse-parser';
 import { executeToolCall } from '../lib/tool-executor';
-import type { DashboardContext, MessageContent, ImageAttachment } from '../lib/types';
+import type { DashboardContext, MessageContent, ImageAttachment, TourPlan } from '../lib/types';
 
 export type AudioState = 'generating' | 'ready' | 'playing' | 'paused' | 'error';
 
@@ -30,6 +30,7 @@ export interface UseChatOptions {
   apiUrl: string;
   bridge?: DashboardBridge;
   getDashboardContext?: () => Promise<DashboardContext> | DashboardContext;
+  onTourPlan?: (plan: TourPlan) => void;
 }
 
 export interface UseChatReturn {
@@ -71,7 +72,7 @@ function generateId(): string {
  * ```
  */
 export function useChat(options: UseChatOptions): UseChatReturn {
-  const { apiUrl, bridge, getDashboardContext } = options;
+  const { apiUrl, bridge, getDashboardContext, onTourPlan } = options;
 
   const { sessionId, regenerate: regenerateSession } = useSession();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -187,6 +188,11 @@ export function useChat(options: UseChatOptions): UseChatReturn {
                       result: { success: false, error: toolError.message },
                     }).catch(() => {});
                   });
+              } else if (event.type === 'tour-plan') {
+                // Handle tour plan event
+                if (onTourPlan) {
+                  onTourPlan(event.plan);
+                }
               } else if (event.type === 'error') {
                 setError(event.error.message);
               }

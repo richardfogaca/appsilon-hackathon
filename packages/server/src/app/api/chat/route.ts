@@ -7,6 +7,7 @@
 import { NextRequest } from 'next/server';
 import { chatRequestSchema } from '@/lib/validation/schemas';
 import { orchestrate, buildSpecialistPrompt, supportsTools, supportsStreaming } from '@/lib/agents/orchestrator';
+import { tourAgent } from '@shiny-ai/agents';
 import { createServerBridge, type ServerBridge } from '@/lib/agents/context-builder';
 import { sharedSessionManager } from '@/lib/session/manager';
 import { RateLimiter } from '@/lib/session/rate-limiter';
@@ -185,6 +186,38 @@ async function runChat(
         type: 'finish',
         finishReason: 'stop',
       });
+      return;
+    }
+
+    // Special handling for tour intent
+    if (result.classification.intent === 'tour') {
+      console.log('[chat] Tour intent detected, generating tour plan...');
+      // Generate tour plan using TourAgent
+      const tourPlan = await tourAgent.generateTourPlan(
+        userContent,
+        bridge as unknown as import('@shiny-ai/bridge').DashboardBridge
+      );
+      console.log('[chat] Tour plan generated:', JSON.stringify(tourPlan).slice(0, 200));
+
+      // Send tour-plan event
+      await streamHandler.writeEvent({
+        type: 'tour-plan',
+        plan: tourPlan,
+      });
+      console.log('[chat] Tour plan event sent');
+
+      // Send a text response to the chat
+      await streamHandler.writeEvent({
+        type: 'text-delta',
+        textDelta: `I've started a guided tour for you! Follow the tour window at the bottom of the screen. Use the Next button to progress through each step, or click Exit Tour to stop at any time.`,
+      });
+
+      // Send finish event
+      await streamHandler.writeEvent({
+        type: 'finish',
+        finishReason: 'stop',
+      });
+      console.log('[chat] Finish event sent');
       return;
     }
 

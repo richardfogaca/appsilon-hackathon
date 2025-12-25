@@ -109,6 +109,47 @@ export interface ErrorEvent {
 }
 
 /**
+ * Tour action - visual action for a tour step
+ */
+export interface TourAction {
+  type: 'navigate' | 'highlight' | 'scroll' | 'clearHighlights';
+  params: {
+    path?: string;
+    selector?: string;
+    highlightType?: 'pulse' | 'spotlight' | 'arrow' | 'outline' | 'tooltip';
+    label?: string;
+    duration?: number;
+  };
+}
+
+/**
+ * Tour step - one step in a guided tour
+ */
+export interface TourStep {
+  stepNumber: number;
+  sectionName: string;
+  narration: string;
+  actions: TourAction[];
+}
+
+/**
+ * Tour plan - complete guided tour
+ */
+export interface TourPlan {
+  title: string;
+  totalSteps: number;
+  steps: TourStep[];
+}
+
+/**
+ * SSE Event: tour-plan
+ */
+export interface TourPlanEvent {
+  type: 'tour-plan';
+  plan: TourPlan;
+}
+
+/**
  * All SSE event types
  */
 export type SSEEvent =
@@ -116,7 +157,8 @@ export type SSEEvent =
   | ToolCallEvent
   | ToolResultEvent
   | FinishEvent
-  | ErrorEvent;
+  | ErrorEvent
+  | TourPlanEvent;
 
 /**
  * Tool execution result

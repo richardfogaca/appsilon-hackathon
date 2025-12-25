@@ -42,7 +42,13 @@ Your job is to classify user requests into one of these intents:
    - Extract insights from visualizations (e.g., "What insights can we get?")
    - Compare data across time periods (e.g., "How did Q1 compare to Q2?")
 
-6. **clarify** - Request is ambiguous
+6. **tour** - User wants a guided tour of the dashboard
+   - Requests for dashboard tours or walkthroughs
+   - "Give me a tour", "Walk me through this"
+   - "Explain this dashboard", "Show me around"
+   - "What can I do here?", "Help me understand this dashboard"
+
+7. **clarify** - Request is ambiguous
    - Multiple interpretations possible
    - Missing key information
    - Need more context
@@ -82,7 +88,7 @@ If confidence is below 0.7, set requiresClarification to true and provide a help
 
 Always respond with a JSON object matching the ClassificationResult schema:
 {
-  "intent": "explain|navigate|action|locate|data|clarify",
+  "intent": "explain|navigate|action|locate|data|tour|clarify",
   "confidence": 0.0-1.0,
   "entities": { ... },
   "reasoning": "Brief explanation of classification",
@@ -219,6 +225,50 @@ export const CLASSIFICATION_EXAMPLES = [
       confidence: 0.95,
       entities: {},
       reasoning: 'User asking about what the chart represents (its purpose), not analyzing its data values.',
+      requiresClarification: false,
+    },
+  },
+  {
+    // Tour request - explicit
+    user: 'Give me a tour of this dashboard',
+    classification: {
+      intent: 'tour',
+      confidence: 0.95,
+      entities: {},
+      reasoning: 'User explicitly requesting a guided tour of the dashboard.',
+      requiresClarification: false,
+    },
+  },
+  {
+    // Tour request - walkthrough
+    user: 'Walk me through the main features',
+    classification: {
+      intent: 'tour',
+      confidence: 0.92,
+      entities: {},
+      reasoning: 'User wants to be shown the dashboard features in a walkthrough format.',
+      requiresClarification: false,
+    },
+  },
+  {
+    // Tour request - help understanding
+    user: 'Help me understand this dashboard',
+    classification: {
+      intent: 'tour',
+      confidence: 0.88,
+      entities: {},
+      reasoning: 'User wants comprehensive help understanding the dashboard, best served by a tour.',
+      requiresClarification: false,
+    },
+  },
+  {
+    // Tour request - show around
+    user: 'Show me around',
+    classification: {
+      intent: 'tour',
+      confidence: 0.90,
+      entities: {},
+      reasoning: 'User wants to be shown around the dashboard, indicating a tour.',
       requiresClarification: false,
     },
   },

@@ -92,3 +92,10 @@ export function isFinishEvent(event: SSEEvent): event is Extract<SSEEvent, { typ
 export function isErrorEvent(event: SSEEvent): event is Extract<SSEEvent, { type: 'error' }> {
   return event.type === 'error';
 }
+
+/**
+ * Type guard for tour-plan events
+ */
+export function isTourPlanEvent(event: SSEEvent): event is Extract<SSEEvent, { type: 'tour-plan' }> {
+  return event.type === 'tour-plan';
+}
