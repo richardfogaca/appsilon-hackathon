@@ -10,6 +10,7 @@ import type { DashboardBridge } from '@shiny-ai/bridge';
 import { createDataTools } from '../../tools/ai-sdk/data';
 import { createIntrospectionTools } from '../../tools/ai-sdk/introspection';
 import { DATA_SYSTEM_PROMPT, formatExamplesForPrompt } from './prompts';
+import { toAISDKContent, type MessageContent } from '../../types';
 
 const FULL_SYSTEM_PROMPT = `${DATA_SYSTEM_PROMPT}
 
@@ -36,6 +37,7 @@ export interface GenerateWithToolsResult {
  * Uses Claude Haiku 4.5 for fast responses.
  * Requires Level 3 capability for full data query functionality.
  * Provides context-based insights at lower levels.
+ * Supports multimodal content (text + images).
  */
 export const dataAgent = {
   name: 'DataAgent',
@@ -43,11 +45,11 @@ export const dataAgent = {
   /**
    * Generate a response without tools (basic chat).
    */
-  async generate(message: string): Promise<{ text: string }> {
+  async generate(message: MessageContent): Promise<{ text: string }> {
     const { text } = await generateText({
       model: anthropic('claude-haiku-4-5-20251001'),
       system: FULL_SYSTEM_PROMPT,
-      prompt: message,
+      messages: [{ role: 'user', content: toAISDKContent(message) }],
     });
     return { text };
   },
@@ -57,7 +59,7 @@ export const dataAgent = {
    * Enables multi-turn tool calling for Level 3 features.
    */
   async generateWithTools(
-    message: string,
+    message: MessageContent,
     bridge: DashboardBridge
   ): Promise<GenerateWithToolsResult> {
     const dataTools = createDataTools(bridge);
@@ -72,7 +74,7 @@ export const dataAgent = {
     const result = await generateText({
       model: anthropic('claude-haiku-4-5-20251001'),
       system: FULL_SYSTEM_PROMPT,
-      prompt: message,
+      messages: [{ role: 'user', content: toAISDKContent(message) }],
       tools,
       maxSteps: 5,
     });

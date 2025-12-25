@@ -11,6 +11,7 @@ import remarkGfm from 'remark-gfm';
 import { AudioPlayer } from './AudioPlayer';
 import { TranscriptionToggle } from './TranscriptionToggle';
 import type { AudioState } from '../hooks/useChat';
+import type { ImageAttachment } from '../lib/types';
 
 interface DisplayMessage {
   role: 'user' | 'assistant' | 'system';
@@ -19,6 +20,7 @@ interface DisplayMessage {
 
 export interface MessageItemProps {
   message: DisplayMessage;
+  image?: ImageAttachment;
   isStreaming?: boolean;
   className?: string;
   // Audio props for voice mode
@@ -43,6 +45,7 @@ export interface MessageItemProps {
  */
 export function MessageItem({
   message,
+  image,
   isStreaming = false,
   className,
   voiceModeEnabled = false,
@@ -57,6 +60,9 @@ export function MessageItem({
 
   // Determine if we should show audio UI (voice mode enabled for assistant messages)
   const showAudioUI = voiceModeEnabled && isAssistant && !isStreaming;
+
+  // Build image data URL for display
+  const imageUrl = image ? `data:${image.mimeType};base64,${image.base64}` : null;
 
   return (
     <div
@@ -113,13 +119,24 @@ export function MessageItem({
             <TranscriptionToggle content={message.content} />
           </>
         ) : (
-          // Normal mode: show text content
+          // Normal mode: show text content with optional image
           <>
-            <div className="prose prose-sm dark:prose-invert max-w-none">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                {message.content}
-              </ReactMarkdown>
-            </div>
+            {/* Show attached image above text for user messages */}
+            {imageUrl && (
+              <img
+                src={imageUrl}
+                alt="Attached screenshot"
+                className="max-h-48 rounded-lg object-contain"
+              />
+            )}
+
+            {message.content && (
+              <div className="prose prose-sm dark:prose-invert max-w-none">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {message.content}
+                </ReactMarkdown>
+              </div>
+            )}
 
             {isStreaming && <StreamingIndicator />}
           </>

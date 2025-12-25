@@ -5,14 +5,15 @@
  * Handles message sending and tool result submission.
  */
 
-import type { DashboardContext } from './types';
+import type { DashboardContext, ImageAttachment, MessageContentPart } from './types';
 
 /**
- * Message format for API requests (simplified)
+ * Message format for API requests
  */
 export interface ApiMessage {
   role: 'user' | 'assistant' | 'system';
   content: string;
+  image?: ImageAttachment;
 }
 
 export interface ChatApiClientOptions {
@@ -48,6 +49,24 @@ export function createChatApiClient(options: ChatApiClientOptions): ChatApiClien
   async function sendMessage(params: SendMessageParams): Promise<Response> {
     const { sessionId, messages, dashboardContext } = params;
 
+    // Convert messages to API format, using content array when image is present
+    const apiMessages = messages.map((m) => {
+      if (m.image) {
+        // Build content array for multimodal messages
+        const content: MessageContentPart[] = [];
+        if (m.content) {
+          content.push({ type: 'text', text: m.content });
+        }
+        content.push({
+          type: 'image_url',
+          image_url: { url: `data:${m.image.mimeType};base64,${m.image.base64}` },
+        });
+        return { role: m.role, content };
+      }
+      // Plain text message
+      return { role: m.role, content: m.content };
+    });
+
     const response = await fetch(apiUrl, {
       method: 'POST',
       headers: {
@@ -55,7 +74,7 @@ export function createChatApiClient(options: ChatApiClientOptions): ChatApiClien
         'X-Session-Id': sessionId,
       },
       body: JSON.stringify({
-        messages,
+        messages: apiMessages,
         ...(dashboardContext && { dashboardContext }),
       }),
     });

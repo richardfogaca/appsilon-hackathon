@@ -204,3 +204,50 @@ export interface ToolResultRequest {
   toolCallId: string;
   result: unknown;
 }
+
+/**
+ * Image attachment for messages
+ */
+export interface ImageAttachment {
+  base64: string;
+  mimeType: string;
+}
+
+/**
+ * Pending image in input area (before send)
+ */
+export interface PendingImage {
+  file: File;
+  previewUrl: string;
+  base64: string;
+  mimeType: string;
+}
+
+/**
+ * Message content with optional image
+ */
+export interface MessageContent {
+  text: string;
+  image?: ImageAttachment;
+}
+
+/**
+ * Text content part for API messages
+ */
+export interface TextContentPart {
+  type: 'text';
+  text: string;
+}
+
+/**
+ * Image content part for API messages (OpenAI format)
+ */
+export interface ImageContentPart {
+  type: 'image_url';
+  image_url: { url: string };
+}
+
+/**
+ * Content parts for multimodal messages
+ */
+export type MessageContentPart = TextContentPart | ImageContentPart;

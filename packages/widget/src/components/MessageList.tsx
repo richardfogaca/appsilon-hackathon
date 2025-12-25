@@ -8,6 +8,7 @@ import React, { useRef, useEffect } from 'react';
 import clsx from 'clsx';
 import { MessageItem } from './MessageItem';
 import type { AudioState } from '../hooks/useChat';
+import type { ImageAttachment } from '../lib/types';
 
 interface DisplayMessage {
   id?: string;
@@ -15,6 +16,7 @@ interface DisplayMessage {
   content: string;
   audioState?: AudioState;
   audioUrl?: string;
+  image?: ImageAttachment;
 }
 
 export interface MessageListProps {
@@ -107,6 +109,7 @@ export function MessageList({
             <MessageItem
               key={message.id ?? index}
               message={message}
+              image={message.image}
               isStreaming={isStreaming && index === allMessages.length - 1 && message.role === 'assistant'}
               voiceModeEnabled={voiceModeEnabled}
               audioState={message.audioState}

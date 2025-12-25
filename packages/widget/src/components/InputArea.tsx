@@ -3,14 +3,18 @@
  *
  * Text input for composing and sending messages.
  * Includes voice input via microphone (Chrome/Edge only).
+ * Supports image paste, drag-drop, and file picker.
  */
 
 import React, { useState, useRef, useCallback } from 'react';
 import clsx from 'clsx';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
+import { useImageInput } from '../hooks/useImageInput';
+import { ImagePreview } from './ImagePreview';
+import type { MessageContent } from '../lib/types';
 
 export interface InputAreaProps {
-  onSend: (message: string) => void;
+  onSend: (content: MessageContent) => void;
   disabled?: boolean;
   placeholder?: string;
   className?: string;
@@ -40,12 +44,26 @@ export function InputArea({
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // Image input - paste, drag-drop, file picker
+  const {
+    pendingImage,
+    isDragging,
+    fileInputRef,
+    handlePaste,
+    handleDrop,
+    handleDragOver,
+    handleDragLeave,
+    handleFileSelect,
+    openFilePicker,
+    clearImage,
+  } = useImageInput();
+
   // Voice input - auto-sends transcript when user stops speaking
   const { isSupported: isVoiceSupported, isRecording, isTranscribing, startRecording, stopRecording } =
     useSpeechRecognition({
       onTranscript: (transcript) => {
         if (transcript && !disabled) {
-          onSend(transcript);
+          onSend({ text: transcript });
         }
       },
       transcribeUrl,
@@ -53,16 +71,24 @@ export function InputArea({
 
   const handleSend = useCallback(() => {
     const trimmed = value.trim();
-    if (trimmed && !disabled) {
-      onSend(trimmed);
+    const hasContent = trimmed || pendingImage;
+
+    if (hasContent && !disabled) {
+      onSend({
+        text: trimmed,
+        image: pendingImage
+          ? { base64: pendingImage.base64, mimeType: pendingImage.mimeType }
+          : undefined,
+      });
       setValue('');
+      clearImage();
 
       // Reset textarea height
       if (textareaRef.current) {
         textareaRef.current.style.height = 'auto';
       }
     }
-  }, [value, disabled, onSend]);
+  }, [value, disabled, onSend, pendingImage, clearImage]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -88,70 +114,114 @@ export function InputArea({
     }
   };
 
+  const hasContent = value.trim() || pendingImage;
+
   return (
     <div
       className={clsx(
         'shiny-ai-input-area',
-        'flex items-end gap-2 border-t border-border bg-background px-4 py-3',
+        'flex flex-col gap-2 border-t border-border bg-background px-4 py-3',
+        isDragging && 'ring-2 ring-primary ring-inset',
         className
       )}
+      onDrop={handleDrop}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
     >
-      <textarea
-        ref={textareaRef}
-        value={value}
-        onChange={handleInput}
-        onKeyDown={handleKeyDown}
-        disabled={disabled}
-        placeholder={placeholder}
-        rows={1}
-        className={clsx(
-          'flex-1 resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background',
-          'placeholder:text-muted-foreground',
-          'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
-          'disabled:cursor-not-allowed disabled:opacity-50'
-        )}
-        aria-label="Message input"
+      {/* Hidden file input for image picker */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileSelect}
+        className="hidden"
+        aria-hidden="true"
       />
 
-      <button
-        type="button"
-        onClick={handleSend}
-        disabled={disabled || !value.trim()}
-        className={clsx(
-          'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
-          'bg-primary text-primary-foreground',
-          'hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
-          'disabled:cursor-not-allowed disabled:opacity-50'
-        )}
-        aria-label="Send message"
-      >
-        <SendIcon className="h-5 w-5" />
-      </button>
+      {/* Image preview */}
+      {pendingImage && (
+        <ImagePreview
+          previewUrl={pendingImage.previewUrl}
+          onRemove={clearImage}
+        />
+      )}
 
-      {/* Voice input button - only shown on supported browsers */}
-      {isVoiceSupported && (
+      {/* Input row */}
+      <div className="flex items-end gap-2">
+        <textarea
+          ref={textareaRef}
+          value={value}
+          onChange={handleInput}
+          onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
+          disabled={disabled}
+          placeholder={isDragging ? 'Drop image here...' : placeholder}
+          rows={1}
+          className={clsx(
+            'flex-1 resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background',
+            'placeholder:text-muted-foreground',
+            'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+            'disabled:cursor-not-allowed disabled:opacity-50'
+          )}
+          aria-label="Message input"
+        />
+
+        {/* Add image button */}
         <button
           type="button"
-          onClick={handleMicClick}
-          disabled={disabled || isTranscribing}
+          onClick={openFilePicker}
+          disabled={disabled}
           className={clsx(
-            'shiny-ai-mic-button',
             'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
             'border border-input bg-background',
             'hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
-            'disabled:cursor-not-allowed disabled:opacity-50',
-            isRecording && 'shiny-ai-mic-recording',
-            isTranscribing && 'shiny-ai-mic-transcribing'
+            'disabled:cursor-not-allowed disabled:opacity-50'
           )}
-          aria-label={isTranscribing ? 'Transcribing...' : isRecording ? 'Stop recording' : 'Start voice input'}
+          aria-label="Add image"
         >
-          {isTranscribing ? (
-            <TranscribingIcon className="h-5 w-5" />
-          ) : (
-            <MicIcon className="h-5 w-5" isRecording={isRecording} />
-          )}
+          <ImageIcon className="h-5 w-5" />
         </button>
-      )}
+
+        <button
+          type="button"
+          onClick={handleSend}
+          disabled={disabled || !hasContent}
+          className={clsx(
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
+            'bg-primary text-primary-foreground',
+            'hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+            'disabled:cursor-not-allowed disabled:opacity-50'
+          )}
+          aria-label="Send message"
+        >
+          <SendIcon className="h-5 w-5" />
+        </button>
+
+        {/* Voice input button - only shown on supported browsers */}
+        {isVoiceSupported && (
+          <button
+            type="button"
+            onClick={handleMicClick}
+            disabled={disabled || isTranscribing}
+            className={clsx(
+              'shiny-ai-mic-button',
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
+              'border border-input bg-background',
+              'hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+              'disabled:cursor-not-allowed disabled:opacity-50',
+              isRecording && 'shiny-ai-mic-recording',
+              isTranscribing && 'shiny-ai-mic-transcribing'
+            )}
+            aria-label={isTranscribing ? 'Transcribing...' : isRecording ? 'Stop recording' : 'Start voice input'}
+          >
+            {isTranscribing ? (
+              <TranscribingIcon className="h-5 w-5" />
+            ) : (
+              <MicIcon className="h-5 w-5" isRecording={isRecording} />
+            )}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -218,6 +288,26 @@ function TranscribingIcon({ className }: { className?: string }) {
       <line x1="12" y1="5" x2="12" y2="19" />
       <line x1="16" y1="8" x2="16" y2="16" />
       <line x1="20" y1="12" x2="20" y2="12" />
+    </svg>
+  );
+}
+
+function ImageIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <polyline points="21 15 16 10 5 21" />
     </svg>
   );
 }

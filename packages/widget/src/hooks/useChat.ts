@@ -12,7 +12,7 @@ import { useToolExecution } from './useToolExecution';
 import { createChatApiClient, type ChatApiClient } from '../lib/api-client';
 import { parseSSEEvent } from '../lib/sse-parser';
 import { executeToolCall } from '../lib/tool-executor';
-import type { DashboardContext } from '../lib/types';
+import type { DashboardContext, MessageContent, ImageAttachment } from '../lib/types';
 
 export type AudioState = 'generating' | 'ready' | 'playing' | 'paused' | 'error';
 
@@ -23,6 +23,7 @@ export interface ChatMessage {
   timestamp: number;
   audioState?: AudioState;
   audioUrl?: string;
+  image?: ImageAttachment;
 }
 
 export interface UseChatOptions {
@@ -37,7 +38,7 @@ export interface UseChatReturn {
   streamingContent: string;
   error: string | null;
   pendingTools: string[];
-  sendMessage: (content: string) => Promise<void>;
+  sendMessage: (content: MessageContent) => Promise<void>;
   clearMessages: () => void;
   regenerateSession: () => void;
   updateMessageAudio: (messageId: string, audioState: AudioState, audioUrl?: string) => void;
@@ -91,7 +92,7 @@ export function useChat(options: UseChatOptions): UseChatReturn {
   });
 
   const sendMessage = useCallback(
-    async (content: string) => {
+    async (content: MessageContent) => {
       setError(null);
       setIsStreaming(true);
       accumulatedTextRef.current = '';
@@ -101,8 +102,9 @@ export function useChat(options: UseChatOptions): UseChatReturn {
       const userMessage: ChatMessage = {
         id: generateId(),
         role: 'user',
-        content,
+        content: content.text,
         timestamp: Date.now(),
+        image: content.image,
       };
       setMessages((prev) => [...prev, userMessage]);
 
@@ -125,6 +127,7 @@ export function useChat(options: UseChatOptions): UseChatReturn {
         const apiMessages = [...messages, userMessage].map((m) => ({
           role: m.role,
           content: m.content,
+          image: m.image,
         }));
 
         // Send to API

@@ -13,7 +13,7 @@ import { ChatPanel } from './ChatPanel';
 import { MessageList } from './MessageList';
 import { InputArea } from './InputArea';
 import { ErrorDisplay } from './ErrorDisplay';
-import type { WidgetPosition, WidgetTheme, DashboardContext } from '../lib/types';
+import type { WidgetPosition, WidgetTheme, DashboardContext, MessageContent } from '../lib/types';
 
 const VOICE_MODE_STORAGE_KEY = 'shiny-ai-voice-mode';
 
@@ -179,7 +179,7 @@ export function Widget({
   }, []);
 
   const handleSend = useCallback(
-    (content: string) => {
+    (content: MessageContent) => {
       sendMessage(content);
     },
     [sendMessage]
@@ -189,17 +189,18 @@ export function Widget({
     // Retry last message if there was an error
     const lastUserMessage = [...messages].reverse().find((m) => m.role === 'user');
     if (lastUserMessage) {
-      sendMessage(lastUserMessage.content);
+      sendMessage({ text: lastUserMessage.content, image: lastUserMessage.image });
     }
   }, [messages, sendMessage]);
 
-  // Convert messages to display format with audio state
+  // Convert messages to display format with audio state and image
   const displayMessages = messages.map((m) => ({
     id: m.id,
     role: m.role,
     content: m.content,
     audioState: m.audioState,
     audioUrl: m.audioUrl,
+    image: m.image,
   }));
 
   // Audio playback handlers

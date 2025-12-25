@@ -56,13 +56,43 @@ export interface ActionDescriptor {
 }
 
 /**
+ * Content part for multimodal messages
+ */
+export interface TextContentPart {
+  type: 'text';
+  text: string;
+}
+
+export interface ImageContentPart {
+  type: 'image_url';
+  image_url: { url: string };
+}
+
+export type MessageContentPart = TextContentPart | ImageContentPart;
+
+/**
  * Message in conversation history
+ * Content can be a string or array of parts for multimodal messages
  */
 export interface Message {
   role: 'user' | 'assistant' | 'system' | 'tool';
-  content: string;
+  content: string | MessageContentPart[];
   tool_call_id?: string;
   tool_calls?: ToolCall[];
+}
+
+/**
+ * Extract text content from message (handles both string and array format)
+ */
+export function extractTextContent(content: string | MessageContentPart[]): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+  // Extract text from multimodal content
+  return content
+    .filter((part): part is TextContentPart => part.type === 'text')
+    .map((part) => part.text)
+    .join('\n');
 }
 
 /**

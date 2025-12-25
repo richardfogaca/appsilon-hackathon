@@ -11,6 +11,7 @@ import { createLocationTools } from '../../tools/ai-sdk/location';
 import { createIntrospectionTools } from '../../tools/ai-sdk/introspection';
 import { createNavigationTools } from '../../tools/ai-sdk/navigation';
 import { LOCATE_SYSTEM_PROMPT, formatExamplesForPrompt } from './prompts';
+import { toAISDKContent, type MessageContent } from '../../types';
 
 const FULL_SYSTEM_PROMPT = `${LOCATE_SYSTEM_PROMPT}
 
@@ -36,6 +37,7 @@ export interface GenerateWithToolsResult {
  *
  * Uses Claude Haiku 4.5 for fast responses.
  * Works at all capability levels.
+ * Supports multimodal content (text + images).
  */
 export const locateAgent = {
   name: 'LocateAgent',
@@ -43,11 +45,11 @@ export const locateAgent = {
   /**
    * Generate a response without tools (basic chat).
    */
-  async generate(message: string): Promise<{ text: string }> {
+  async generate(message: MessageContent): Promise<{ text: string }> {
     const { text } = await generateText({
       model: anthropic('claude-haiku-4-5-20251001'),
       system: FULL_SYSTEM_PROMPT,
-      prompt: message,
+      messages: [{ role: 'user', content: toAISDKContent(message) }],
     });
     return { text };
   },
@@ -57,7 +59,7 @@ export const locateAgent = {
    * Enables multi-turn tool calling for Level 2+ features.
    */
   async generateWithTools(
-    message: string,
+    message: MessageContent,
     bridge: DashboardBridge
   ): Promise<GenerateWithToolsResult> {
     const locationTools = createLocationTools(bridge);
@@ -75,7 +77,7 @@ export const locateAgent = {
     const result = await generateText({
       model: anthropic('claude-haiku-4-5-20251001'),
       system: FULL_SYSTEM_PROMPT,
-      prompt: message,
+      messages: [{ role: 'user', content: toAISDKContent(message) }],
       tools,
       maxSteps: 5,
     });

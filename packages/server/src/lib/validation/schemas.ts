@@ -7,11 +7,31 @@
 import { z } from 'zod';
 
 /**
- * Message schema
+ * Message content part schemas for multimodal messages
+ */
+export const textContentPartSchema = z.object({
+  type: z.literal('text'),
+  text: z.string(),
+});
+
+export const imageContentPartSchema = z.object({
+  type: z.literal('image_url'),
+  image_url: z.object({
+    url: z.string(),
+  }),
+});
+
+export const messageContentPartSchema = z.union([
+  textContentPartSchema,
+  imageContentPartSchema,
+]);
+
+/**
+ * Message schema - supports both string and array content for multimodal
  */
 export const messageSchema = z.object({
   role: z.enum(['user', 'assistant', 'system', 'tool']),
-  content: z.string(),
+  content: z.union([z.string(), z.array(messageContentPartSchema)]),
   tool_call_id: z.string().optional(),
   tool_calls: z
     .array(

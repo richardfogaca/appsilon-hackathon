@@ -4,6 +4,16 @@
 
 export type { ToolContext } from './tool-context';
 export type {
+  TextContentPart,
+  ImageContentPart,
+  MessageContentPart,
+  MessageContent,
+  AISDKTextPart,
+  AISDKImagePart,
+  AISDKUserContent,
+} from './multimodal';
+export { extractTextFromContent, toAISDKContent } from './multimodal';
+export type {
   // Introspection
   GetComponentsResult,
   GetCurrentContextResult,

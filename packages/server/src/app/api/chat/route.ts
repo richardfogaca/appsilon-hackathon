@@ -21,6 +21,8 @@ import {
   createErrorResponse,
   writeStreamError,
 } from '@/lib/errors';
+import { extractTextContent, type MessageContentPart } from '@/types';
+import { type MessageContent } from '@shiny-ai/agents';
 
 // Use shared session manager singleton
 const rateLimiter = new RateLimiter({ requestsPerMinute: 20 });
@@ -92,8 +94,13 @@ export async function POST(request: NextRequest) {
     const bridge = createServerBridge(dashboardContext, toolCallQueue, streamHandler);
 
     // Run orchestration in background
+    // Extract text for classification, but keep full content for LLM
+    const userText = extractTextContent(lastMessage.content);
+    const userContent = lastMessage.content;
+
     runChat(
-      lastMessage.content,
+      userText,
+      userContent,
       messages,
       dashboardContext,
       bridge,
@@ -120,11 +127,43 @@ export async function POST(request: NextRequest) {
 }
 
 /**
+ * Build multimodal prompt combining context and user content
+ * If user content has images, returns multimodal array. Otherwise returns string.
+ */
+function buildMultimodalPrompt(
+  contextPrompt: string,
+  userContent: MessageContent
+): MessageContent {
+  // If userContent is a string, return combined string
+  if (typeof userContent === 'string') {
+    return `${contextPrompt}\n\nUser: ${userContent}`;
+  }
+
+  // If userContent is multimodal array, build multimodal prompt
+  // Start with context as text, then add user's multimodal content
+  const parts: MessageContentPart[] = [
+    { type: 'text', text: `${contextPrompt}\n\nUser: ` },
+  ];
+
+  // Add all user content parts (text and images)
+  for (const part of userContent) {
+    if (part.type === 'text') {
+      parts.push({ type: 'text', text: part.text });
+    } else if (part.type === 'image_url') {
+      parts.push({ type: 'image_url', image_url: { url: part.image_url.url } });
+    }
+  }
+
+  return parts;
+}
+
+/**
  * Run the chat orchestration and stream response
  */
 async function runChat(
   userMessage: string,
-  messages: { role: string; content: string }[],
+  userContent: MessageContent,
+  messages: Array<{ role: string; content: string | Array<{ type: string; text?: string; image_url?: { url: string } }> }>,
   dashboardContext: Parameters<typeof orchestrate>[2],
   bridge: ServerBridge,
   streamHandler: StreamHandler,
@@ -171,7 +210,8 @@ async function runChat(
       messages
     );
 
-    const fullPrompt = `${contextPrompt}\n\nUser: ${userMessage}`;
+    // Build full prompt - multimodal if user sent images, string otherwise
+    const fullPrompt = buildMultimodalPrompt(contextPrompt, userContent);
 
     // For tool-capable agents, use blocking generateWithTools to keep stream open
     // for client-side tool execution round-trip. streamText() with maxSteps

@@ -14,6 +14,7 @@ import {
   type ClassificationResult,
   type IntentCategory,
   type GenerateWithToolsResult,
+  type MessageContent,
 } from '@shiny-ai/agents';
 import type { DashboardBridge } from '@shiny-ai/bridge';
 import type { DashboardContext } from '@/types';
@@ -22,15 +23,16 @@ import type { DashboardContext } from '@/types';
  * Agent interface - minimal interface for Agents
  * Supports both basic generate() and tool-enabled generateWithTools()
  * Also supports streaming for non-tool agents (explainAgent)
+ * Accepts MessageContent for multimodal support (text + images)
  */
 export interface Agent {
   name: string;
-  generate: (message: string) => Promise<{ text: string }>;
+  generate: (message: MessageContent) => Promise<{ text: string }>;
   generateWithTools?: (
-    message: string,
+    message: MessageContent,
     bridge: DashboardBridge
   ) => Promise<GenerateWithToolsResult>;
-  stream?: (message: string) => AsyncGenerator<string>;
+  stream?: (message: MessageContent) => AsyncGenerator<string>;
 }
 
 /**
@@ -90,10 +92,24 @@ const DEFAULT_DASHBOARD_CONTEXT: DashboardContext = {
 
 /**
  * Chat message for conversation history
+ * Content can be string or multimodal array
  */
 export interface ChatMessage {
   role: string;
-  content: string;
+  content: string | Array<{ type: string; text?: string; image_url?: { url: string } }>;
+}
+
+/**
+ * Extract text from message content (handles both string and array)
+ */
+function getTextContent(content: ChatMessage['content']): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+  return content
+    .filter((part) => part.type === 'text' && part.text)
+    .map((part) => part.text!)
+    .join('\n');
 }
 
 /**
@@ -238,7 +254,10 @@ export function buildSpecialistPrompt(
     const recentHistory = messages.slice(-6, -1);
     if (recentHistory.length > 0) {
       const historyText = recentHistory
-        .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content.slice(0, 200)}${m.content.length > 200 ? '...' : ''}`)
+        .map((m) => {
+          const text = getTextContent(m.content);
+          return `${m.role === 'user' ? 'User' : 'Assistant'}: ${text.slice(0, 200)}${text.length > 200 ? '...' : ''}`;
+        })
         .join('\n');
       contextLines.push(`\nRecent conversation:\n${historyText}`);
     }
