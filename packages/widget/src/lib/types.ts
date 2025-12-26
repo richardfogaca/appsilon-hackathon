@@ -293,3 +293,45 @@ export interface ImageContentPart {
  * Content parts for multimodal messages
  */
 export type MessageContentPart = TextContentPart | ImageContentPart;
+
+/**
+ * Dashboard action for quick actions
+ */
+export interface DashboardAction {
+  type: string;
+  params: Record<string, unknown>;
+  targetComponent?: string;
+}
+
+/**
+ * Action result from bridge execution
+ */
+export interface ActionResult {
+  success: boolean;
+  message?: string;
+  error?: string;
+  data?: unknown;
+}
+
+/**
+ * Quick action category
+ */
+export type QuickActionCategory =
+  | 'create'
+  | 'update'
+  | 'delete'
+  | 'navigate'
+  | 'configure';
+
+/**
+ * Quick action for the QuickActionsBar
+ */
+export interface QuickAction {
+  id: string;
+  name: string;
+  icon?: string;
+  category: QuickActionCategory;
+  dashboardAction: DashboardAction;
+  isEnabled: boolean;
+  priority: number;
+}

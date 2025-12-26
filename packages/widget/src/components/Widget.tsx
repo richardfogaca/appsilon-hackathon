@@ -8,6 +8,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import clsx from 'clsx';
 import { useChat } from '../hooks/useChat';
 import { useTour } from '../hooks/useTour';
+import { useQuickActions } from '../hooks/useQuickActions';
 import { useBridge } from '../providers/BridgeProvider';
 import { FloatingButton } from './FloatingButton';
 import { ChatPanel } from './ChatPanel';
@@ -15,7 +16,8 @@ import { MessageList } from './MessageList';
 import { InputArea } from './InputArea';
 import { ErrorDisplay } from './ErrorDisplay';
 import { TourOverlay } from './TourOverlay';
-import type { WidgetPosition, WidgetTheme, DashboardContext, MessageContent, TourPlan } from '../lib/types';
+import { QuickActionsBar } from './QuickActionsBar';
+import type { WidgetPosition, WidgetTheme, DashboardContext, MessageContent, TourPlan, QuickAction } from '../lib/types';
 
 const VOICE_MODE_STORAGE_KEY = 'shiny-ai-voice-mode';
 
@@ -85,6 +87,16 @@ export function Widget({
     tour.startTour(plan);
   }, [tour]);
 
+  // Quick actions hook
+  const {
+    actions: quickActions,
+    isLoading: isQuickActionsLoading,
+    isExecuting: isQuickActionExecuting,
+    executingActionId,
+    executeAction: executeQuickAction,
+  } = useQuickActions();
+
+
   // Track last message count to detect new messages
   const lastMessageCountRef = useRef(0);
 
@@ -143,6 +155,38 @@ export function Widget({
     getDashboardContext,
     onTourPlan: handleTourPlan,
   });
+
+  // Generate user-friendly message for quick action
+  const getQuickActionMessage = useCallback((action: QuickAction): string => {
+    const { type, params } = action.dashboardAction;
+    switch (type) {
+      case 'set_date_range':
+        return `Set the date range to ${params.start} - ${params.end}`;
+      case 'set_filter':
+        return `Filter by ${params.filterId?.toString().replace(/_/g, ' ').replace('filter', '').trim()}: ${params.value}`;
+      case 'reset_filters':
+        return 'Reset all filters to default';
+      case 'navigate_to':
+        return `Navigate to the ${params.target} page`;
+      default:
+        return `Execute action: ${action.name}`;
+    }
+  }, []);
+
+  // Handle quick action click
+  const handleQuickAction = useCallback(
+    async (action: QuickAction) => {
+      const result = await executeQuickAction(action);
+      if (result.success) {
+        // Send feedback message to chat
+        const message = getQuickActionMessage(action);
+        sendMessage({ text: `[Quick Action] ${message}` });
+      } else if (result.error) {
+        console.error('[Widget] Quick action failed:', result.error);
+      }
+    },
+    [executeQuickAction, getQuickActionMessage, sendMessage]
+  );
 
   // Derive speaking state from messages (any message is playing audio)
   const isSpeaking = messages.some((m) => m.audioState === 'playing');
@@ -280,6 +324,18 @@ export function Widget({
           <div className="px-4 pb-2">
             <ErrorDisplay message={error} onRetry={handleRetry} />
           </div>
+        )}
+
+        {/* Quick actions bar - shows hardcoded actions at any level, manifest actions at Level 2+ */}
+        {bridge && (
+          <QuickActionsBar
+            actions={quickActions}
+            isLoading={isQuickActionsLoading}
+            isExecuting={isQuickActionExecuting}
+            executingActionId={executingActionId ?? undefined}
+            onActionClick={handleQuickAction}
+            autoCollapse={messages.some((m) => m.role === 'user')}
+          />
         )}
 
         <InputArea

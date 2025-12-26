@@ -159,3 +159,20 @@
     box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
   }
 }
+
+/* Quick actions fade-in animation */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out forwards;
+  opacity: 0;
+}

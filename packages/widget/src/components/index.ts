@@ -10,3 +10,4 @@ export { MessageItem, type MessageItemProps } from './MessageItem';
 export { InputArea, type InputAreaProps } from './InputArea';
 export { ToolCallIndicator, type ToolCallIndicatorProps } from './ToolCallIndicator';
 export { ErrorDisplay, type ErrorDisplayProps } from './ErrorDisplay';
+export { QuickActionsBar, type QuickActionsBarProps } from './QuickActionsBar';
