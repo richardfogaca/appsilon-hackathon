@@ -17,12 +17,11 @@ import { createSSEHeaders, CORS_HEADERS } from '@/lib/streaming/sse-encoder';
 import {
   InvalidRequestError,
   RateLimitError,
-  MissingSessionError,
   toAPIError,
   createErrorResponse,
   writeStreamError,
 } from '@/lib/errors';
-import { extractTextContent, type MessageContentPart } from '@/types';
+import { extractTextContent, type MessageContentPart, type DashboardContext } from '@/types';
 import { type MessageContent } from '@shiny-ai/agents';
 
 // Use shared session manager singleton
@@ -128,6 +127,13 @@ export async function POST(request: NextRequest) {
 }
 
 /**
+ * Check if message content contains images
+ */
+function hasImages(content: MessageContent): boolean {
+  return Array.isArray(content) && content.some((part) => part.type === 'image_url');
+}
+
+/**
  * Build multimodal prompt combining context and user content
  * If user content has images, returns multimodal array. Otherwise returns string.
  */
@@ -173,8 +179,15 @@ async function runChat(
 ): Promise<void> {
   try {
     // Orchestrate - classify intent and get specialist agent
-    // Pass message history for context-aware classification
-    const result = await orchestrate(userMessage, messages, dashboardContext);
+    // Add indicator if user attached an image (routes directly to explain agent)
+    const contextWithImageInfo: DashboardContext = {
+      ...dashboardContext,
+      currentPage: dashboardContext?.currentPage ?? 'unknown',
+      visibleComponents: dashboardContext?.visibleComponents ?? [],
+      activeFilters: dashboardContext?.activeFilters ?? [],
+      userAttachedImage: hasImages(userContent),
+    };
+    const result = await orchestrate(userMessage, messages, contextWithImageInfo);
 
     // Handle clarification request
     if (result.requiresClarification) {

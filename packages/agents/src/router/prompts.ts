@@ -9,6 +9,11 @@
  */
 export const ROUTER_SYSTEM_PROMPT = `You are a router agent for an AI-powered dashboard assistant.
 
+CRITICAL: If the dashboard context contains "userAttachedImage": true, the user has attached an image.
+- Always route to "explain" intent with HIGH confidence (0.9+)
+- The "this" or "this section" refers to the attached image
+- Do NOT ask for clarification - analyze the image directly
+
 Your job is to classify user requests into one of these intents:
 
 ## Intent Categories
@@ -52,6 +57,14 @@ Your job is to classify user requests into one of these intents:
    - Multiple interpretations possible
    - Missing key information
    - Need more context
+
+## Image Attachments
+
+When the context includes "userAttachedImage: true", the user has attached an image:
+- Route to "explain" intent - the user wants to understand/analyze the image
+- "tell me about this", "what is this", "describe this" with an image → explain
+- The image will be passed to the explain agent for visual analysis
+- Do NOT ask for clarification when an image is attached - the "this" refers to the image
 
 ## Conversation Context
 
@@ -272,15 +285,39 @@ export const CLASSIFICATION_EXAMPLES = [
       requiresClarification: false,
     },
   },
+  {
+    // Image attachment - analyze image
+    user: 'Tell me about this',
+    context: { userAttachedImage: true },
+    classification: {
+      intent: 'explain',
+      confidence: 0.95,
+      entities: {},
+      reasoning: 'User attached an image and wants it analyzed. "this" refers to the attached image.',
+      requiresClarification: false,
+    },
+  },
+  {
+    // Image attachment - describe
+    user: 'What is this?',
+    context: { userAttachedImage: true },
+    classification: {
+      intent: 'explain',
+      confidence: 0.95,
+      entities: {},
+      reasoning: 'User attached an image asking what it shows. Route to explain for visual analysis.',
+      requiresClarification: false,
+    },
+  },
 ];
 
 /**
  * Format examples for inclusion in prompt.
  */
 export function formatExamplesForPrompt(): string {
-  return CLASSIFICATION_EXAMPLES.map(
-    (ex) =>
-      `User: "${ex.user}"
-Classification: ${JSON.stringify(ex.classification, null, 2)}`
-  ).join('\n\n');
+  return CLASSIFICATION_EXAMPLES.map((ex) => {
+    const contextLine = 'context' in ex ? `\nContext: ${JSON.stringify(ex.context)}` : '';
+    return `User: "${ex.user}"${contextLine}
+Classification: ${JSON.stringify(ex.classification, null, 2)}`;
+  }).join('\n\n');
 }

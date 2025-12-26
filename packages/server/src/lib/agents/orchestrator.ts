@@ -115,6 +115,18 @@ function getTextContent(content: ChatMessage['content']): string {
 }
 
 /**
+ * Strip images from conversation history for classification
+ * The classifier only needs text content - images cause it to directly analyze
+ * instead of returning JSON classification
+ */
+function stripImagesFromHistory(messages: ChatMessage[]): Array<{ role: string; content: string }> {
+  return messages.map((msg) => ({
+    role: msg.role,
+    content: getTextContent(msg.content),
+  }));
+}
+
+/**
  * Orchestrate a user request through the agent system
  *
  * 1. Classify intent via Router Agent
@@ -129,13 +141,29 @@ export async function orchestrate(
   // Use default context if none provided
   const context = dashboardContext ?? DEFAULT_DASHBOARD_CONTEXT;
 
-  console.log('[orchestrate] Starting, message:', userMessage);
-  console.log('[orchestrate] Message history:', messages.length, 'messages');
-  console.log('[orchestrate] Context:', JSON.stringify(context).slice(0, 500));
+  // SHORT-CIRCUIT: If user attached an image, skip classifier and route directly to explain
+  // The classifier doesn't reliably read the userAttachedImage flag from JSON context
+  if (context.userAttachedImage) {
+    const classification: ClassificationResult = {
+      intent: 'explain',
+      confidence: 0.95,
+      entities: {},
+      reasoning: 'User attached an image - routing to explain agent for visual analysis',
+      requiresClarification: false,
+    };
+    const agent = getSpecialistAgent(classification.intent);
+    return {
+      classification,
+      agent,
+      requiresClarification: false,
+    };
+  }
 
   // Build conversation history context for classification
+  // Strip images from history - classifier only needs text, images cause it to
+  // directly analyze instead of returning JSON classification
   const historyContext = messages.length > 1
-    ? { conversationHistory: messages.slice(-6) } // Last 6 messages for context
+    ? { conversationHistory: stripImagesFromHistory(messages.slice(-6)) }
     : {};
 
   // Classify the intent (cast to Record for compatibility with agents package)

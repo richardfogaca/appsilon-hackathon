@@ -140,6 +140,8 @@ export interface DashboardContext {
     id: string;
     role?: string;
   };
+  /** Indicates if the user attached an image to their message */
+  userAttachedImage?: boolean;
 }
 
 /**
