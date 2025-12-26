@@ -16,9 +16,11 @@ library(yaml)
 # For demo purposes, we set up the resource path manually and source the R files
 
 # Register the widget assets path (normally done by package installation)
+# Use environment variable for Docker, fallback to relative path for local dev
+r_shiny_base <- Sys.getenv("R_SHINY_PACKAGE_PATH", normalizePath("../../packages/r-shiny"))
 shiny::addResourcePath(
   "shiny-ai-assistant",
-  normalizePath("../../packages/r-shiny/inst/www")
+  file.path(r_shiny_base, "inst/www")
 )
 
 # Define a modified aiAssistantWidget that doesn't call addResourcePath again
@@ -81,8 +83,8 @@ aiAssistantWidget <- function(
 }
 
 # Source the handler and query utility functions
-source("../../packages/r-shiny/R/handlers.R")
-source("../../packages/r-shiny/R/query_utils.R")
+source(file.path(r_shiny_base, "R/handlers.R"))
+source(file.path(r_shiny_base, "R/query_utils.R"))
 
 # Load sample data
 sales_data <- readRDS("data/sample_sales.rds")

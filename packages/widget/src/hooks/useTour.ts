@@ -82,7 +82,7 @@ function mapHighlightType(type?: string): HighlightOptions['type'] {
 }
 
 export function useTour(options: UseTourOptions): UseTourResult {
-  const { speakUrl, stepDelay = 1000, voice = 'nova', voiceModeEnabled = false } = options;
+  const { speakUrl, stepDelay: _stepDelay = 1000, voice = 'nova', voiceModeEnabled = false } = options;
   const { bridge } = useBridge();
 
   const [state, setState] = useState<TourState>(initialState);

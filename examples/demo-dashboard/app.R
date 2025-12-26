@@ -121,7 +121,7 @@ ui <- tagList(
   ),
   # AI Assistant Widget (placed at page level, not in navbar)
   aiAssistantWidget(
-    apiUrl = "http://localhost:3000/api/chat",
+    apiUrl = paste0(Sys.getenv("SHINY_AI_API_URL", "http://localhost:3000"), "/api/chat"),
     position = "bottom-right",
     theme = "auto",
     manifest = "dashboard-manifest.yaml",

@@ -5,7 +5,8 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "clean": "pnpm -r clean"
+    "clean": "pnpm -r clean",
+    "dev:widget": "pnpm --filter @shiny-ai/widget watch:standalone"
   },
   "devDependencies": {
     "typescript": "^5.3.0"
