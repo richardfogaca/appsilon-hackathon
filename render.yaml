@@ -6,7 +6,7 @@ services:
     dockerfilePath: ./docker/server.Dockerfile
     dockerContext: .
     region: oregon
-    plan: starter
+    plan: free
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
@@ -27,7 +27,7 @@ services:
     dockerfilePath: ./docker/shiny.Dockerfile
     dockerContext: .
     region: oregon
-    plan: starter
+    plan: free
     envVars:
       - key: SHINY_AI_API_URL
         sync: false
