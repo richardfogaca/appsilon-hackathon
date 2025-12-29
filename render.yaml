@@ -28,6 +28,8 @@ services:
     dockerContext: .
     region: oregon
     plan: free
+    port: 3838
+    healthCheckPath: /
     envVars:
       - key: SHINY_AI_API_URL
         sync: false
