@@ -18,10 +18,7 @@ services:
       - key: OPENAI_API_KEY
         sync: false
       - key: CORS_ORIGIN
-        fromService:
-          name: shiny-ai-dashboard
-          type: web
-          property: url
+        sync: false
 
   # Shiny Dashboard - R/Shiny frontend
   - type: web
@@ -33,7 +30,4 @@ services:
     plan: starter
     envVars:
       - key: SHINY_AI_API_URL
-        fromService:
-          name: shiny-ai-server
-          type: web
-          property: url
+        sync: false
