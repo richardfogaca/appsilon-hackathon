@@ -414,6 +414,12 @@ actions:
     category: "update"
     parameters: []
 
+  - id: "get_query_sql"
+    name: "Get Query SQL"
+    description: "Get the SQL-equivalent query string for the current Data Explorer results. Use this when users ask about the generated SQL or want to understand how the query works."
+    category: "query"
+    parameters: []
+
 componentGroups:
   - id: "filters"
     label: "Global Filters"

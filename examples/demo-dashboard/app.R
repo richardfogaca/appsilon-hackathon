@@ -175,7 +175,7 @@ server <- function(input, output, session) {
   mod_overview_server("overview", filtered_data)
   mod_regional_server("regional", filtered_data)
   mod_details_server("details", filtered_data)
-  mod_data_explorer_server("explorer", filtered_data)
+  explorer_state <- mod_data_explorer_server("explorer", filtered_data)
 
   # AI Assistant Action Handlers (Level 2 capability)
   aiAssistantHandler(session, handlers = list(
@@ -324,6 +324,24 @@ server <- function(input, output, session) {
         row_count = nrow(data),
         columns = c("transaction_id", "date", "company_name", "product", "region", "segment", "arr", "mrr", "sales_rep")
       )
+    },
+
+    # Get current Data Explorer SQL query
+    get_query_sql = function(params) {
+      sql <- tryCatch(explorer_state$sql_query(), error = function(e) NULL)
+      if (is.null(sql)) {
+        list(
+          success = TRUE,
+          data = list(sql = NULL),
+          message = "No query has been executed yet. Run a query in the Data Explorer tab first."
+        )
+      } else {
+        list(
+          success = TRUE,
+          data = list(sql = sql),
+          message = "SQL-equivalent query for the current Data Explorer results."
+        )
+      }
     }
   ))
 }

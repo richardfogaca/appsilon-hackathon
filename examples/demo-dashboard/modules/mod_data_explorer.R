@@ -1,6 +1,46 @@
 # Data Explorer Module
 # Advanced data querying interface for Level 3 AI capabilities
 
+# Generate SQL-equivalent string from query parameters
+generate_sql_equivalent <- function(metric, group_by, sort_order, limit) {
+  select_clause <- switch(metric,
+    "total_arr" = "SUM(arr) AS total_arr",
+    "count" = "COUNT(*) AS count",
+    "avg_arr" = "AVG(arr) AS avg_arr",
+    "total_mrr" = "SUM(mrr) AS total_mrr",
+    "SUM(arr) AS total_arr"
+  )
+
+  if (group_by == "none") {
+    group_clause <- ""
+    select_cols <- select_clause
+  } else if (group_by == "month") {
+    group_clause <- "GROUP BY DATE_TRUNC('month', date)"
+    select_cols <- paste0("DATE_TRUNC('month', date) AS month, ", select_clause)
+  } else {
+    group_clause <- paste0("GROUP BY ", group_by)
+    select_cols <- paste0(group_by, ", ", select_clause)
+  }
+
+  order_col <- switch(metric,
+    "total_arr" = "total_arr",
+    "count" = "count",
+    "avg_arr" = "avg_arr",
+    "total_mrr" = "total_mrr",
+    "total_arr"
+  )
+  order_clause <- paste0("ORDER BY ", order_col, " ", toupper(sort_order))
+
+  paste0(
+    "SELECT ", select_cols, "\n",
+    "FROM sales_data\n",
+    "WHERE date BETWEEN [start_date] AND [end_date]\n",
+    if (group_clause != "") paste0(group_clause, "\n") else "",
+    order_clause, "\n",
+    "LIMIT ", limit
+  )
+}
+
 mod_data_explorer_ui <- function(id) {
   ns <- NS(id)
 
@@ -164,6 +204,11 @@ mod_data_explorer_server <- function(id, filtered_data) {
       result
     }, ignoreNULL = FALSE)
 
+    # Generate SQL equivalent when query runs
+    current_sql <- eventReactive(input$run_query, {
+      generate_sql_equivalent(input$metric, input$group_by, input$sort_order, input$limit)
+    }, ignoreNULL = FALSE)
+
     # Results Table
     output$results_table <- renderDT({
       req(query_results())
@@ -247,6 +292,11 @@ mod_data_explorer_server <- function(id, filtered_data) {
         }
       }
     })
+
+    # Return SQL for parent access
+    list(
+      sql_query = current_sql
+    )
   })
 }
 

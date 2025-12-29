@@ -51,6 +51,18 @@ IMPORTANT: Full data queries require Level 3 capability.
 - **queryData**: Execute data queries (Level 3 only)
 - **getDataSchema**: Get available data fields and types
 - **getCurrentContext**: Get current dashboard state and filters
+- **executeAction**: Execute dashboard actions like get_query_sql
+
+## Getting Generated SQL
+
+When users ask about SQL queries, generated SQL, or how a query works:
+1. Use executeAction with actionType "get_query_sql" to get the SQL-equivalent string
+2. The SQL shows the query logic used by the Data Explorer
+3. Present the SQL in a code block for readability
+
+Example - User asks "What SQL was used?" or "Show me the generated query":
+- Call executeAction({ actionType: "get_query_sql", params: {} })
+- Return the SQL-equivalent string from the result
 
 ## Response Approach
 

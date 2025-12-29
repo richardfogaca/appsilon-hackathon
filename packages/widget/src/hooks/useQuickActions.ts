@@ -16,7 +16,6 @@ import type {
 import type {
   ActionDescriptor,
   DashboardContext,
-  ComponentDescriptor,
 } from '@shiny-ai/bridge';
 
 export interface UseQuickActionsResult {
@@ -111,28 +110,17 @@ const COMMON_ACTIONS: CommonAction[] = [
     condition: () => true,
     priority: 70,
   },
+  {
+    id: 'quick-show-sql',
+    name: 'Show SQL',
+    icon: 'code',
+    category: 'configure',
+    // Get the SQL-equivalent query for Data Explorer results
+    action: { type: 'get_query_sql', params: {} },
+    condition: () => true,
+    priority: 92,
+  },
 ];
-
-/**
- * Check if context has a visible component of the given type(s)
- */
-function hasVisibleComponentType(
-  ctx: DashboardContext | null,
-  types: string | string[]
-): boolean {
-  if (!ctx?.visibleComponents) return false;
-  const typeArray = Array.isArray(types) ? types : [types];
-  return ctx.visibleComponents.some((c: ComponentDescriptor) =>
-    typeArray.includes(c.type)
-  );
-}
-
-/**
- * Check if context has active filters
- */
-function hasActiveFilters(ctx: DashboardContext | null): boolean {
-  return (ctx?.activeFilters?.length ?? 0) > 0;
-}
 
 /**
  * Get icon name for action category

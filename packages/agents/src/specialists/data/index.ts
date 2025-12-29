@@ -9,6 +9,7 @@ import { anthropic } from '@ai-sdk/anthropic';
 import type { DashboardBridge } from '@shiny-ai/bridge';
 import { createDataTools } from '../../tools/ai-sdk/data';
 import { createIntrospectionTools } from '../../tools/ai-sdk/introspection';
+import { createActionTools } from '../../tools/ai-sdk/action';
 import { DATA_SYSTEM_PROMPT, formatExamplesForPrompt } from './prompts';
 import { toAISDKContent, type MessageContent } from '../../types';
 
@@ -64,11 +65,14 @@ export const dataAgent = {
   ): Promise<GenerateWithToolsResult> {
     const dataTools = createDataTools(bridge);
     const introspectionTools = createIntrospectionTools(bridge);
+    const actionTools = createActionTools(bridge);
 
     const tools: Record<string, CoreTool> = {
       ...dataTools,
       getComponents: introspectionTools.getComponents,
       getCurrentContext: introspectionTools.getCurrentContext,
+      // Allow executing query-related actions like get_query_sql
+      executeAction: actionTools.executeAction,
     };
 
     const result = await generateText({

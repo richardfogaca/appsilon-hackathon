@@ -196,27 +196,6 @@ function ZapIcon({ className }: { className?: string }) {
 }
 
 /**
- * Chevron up icon
- */
-function ChevronUpIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <polyline points="18 15 12 9 6 15" />
-    </svg>
-  );
-}
-
-/**
  * Chevron right icon
  */
 function ChevronRightIcon({ className }: { className?: string }) {
