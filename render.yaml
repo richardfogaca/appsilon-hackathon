@@ -28,7 +28,7 @@ services:
     dockerContext: .
     region: oregon
     plan: free
-    healthCheckPath: /
+    healthCheckPath: /health
     envVars:
       - key: SHINY_AI_API_URL
         sync: false
