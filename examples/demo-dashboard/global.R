@@ -2,6 +2,7 @@
 
 # Load required packages
 library(shiny)
+library(shinyjs)
 library(bslib)
 library(bsicons)
 library(dplyr)

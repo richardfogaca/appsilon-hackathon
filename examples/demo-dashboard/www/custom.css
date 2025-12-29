@@ -3,6 +3,25 @@
 /* KPI Cards */
 .kpi-card {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
+  /* Fix: Ensure KPI cards expand to show full content including icons */
+  height: auto !important;
+  min-height: 120px;
+  overflow: visible !important;
+}
+
+/* Fix: Grid items containing KPI cards should auto-size */
+.bslib-grid-item:has(.kpi-card) {
+  height: auto !important;
+  min-height: 120px !important;
+}
+
+/* Fix: Layout columns grid should auto-size rows for KPI cards */
+/* flex-shrink: 0 prevents bslib from shrinking the container below content size */
+bslib-layout-columns:has(.kpi-card) {
+  height: auto !important;
+  min-height: 120px !important;
+  flex-shrink: 0 !important;
+  grid-template-rows: auto !important;
 }
 
 .kpi-card:hover {

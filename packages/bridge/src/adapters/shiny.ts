@@ -376,6 +376,46 @@ export class ShinyAdapter extends BaseDashboardBridge {
         requiredLevel: 'level-2',
         requiresConfirmation: false,
       },
+      {
+        id: 'set_date_range',
+        name: 'Set Date Range',
+        description: 'Set the date range filter',
+        category: 'update',
+        parameters: [
+          {
+            name: 'start',
+            type: 'string',
+            required: true,
+            description: 'Start date (YYYY-MM-DD)',
+          },
+          {
+            name: 'end',
+            type: 'string',
+            required: true,
+            description: 'End date (YYYY-MM-DD)',
+          },
+        ],
+        requiredLevel: 'level-2',
+        requiresConfirmation: false,
+      },
+      {
+        id: 'reset_filters',
+        name: 'Reset Filters',
+        description: 'Reset all filters to default values',
+        category: 'update',
+        parameters: [],
+        requiredLevel: 'level-2',
+        requiresConfirmation: false,
+      },
+      {
+        id: 'export_csv',
+        name: 'Export Data to CSV',
+        description: 'Export the currently filtered data to a CSV file',
+        category: 'configure',
+        parameters: [],
+        requiredLevel: 'level-2',
+        requiresConfirmation: false,
+      },
     ];
   }
 

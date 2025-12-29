@@ -408,6 +408,12 @@ actions:
     category: "query"
     parameters: []
 
+  - id: "export_csv"
+    name: "Export Data to CSV"
+    description: "Export the currently filtered data to a CSV file. Returns confirmation with row count - user should click the Export CSV button in the sidebar to download."
+    category: "update"
+    parameters: []
+
 componentGroups:
   - id: "filters"
     label: "Global Filters"

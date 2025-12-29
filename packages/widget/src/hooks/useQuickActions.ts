@@ -72,6 +72,16 @@ const COMMON_ACTIONS: CommonAction[] = [
     priority: 90,
   },
   {
+    id: 'quick-export-csv',
+    name: 'Export CSV',
+    icon: 'download',
+    category: 'configure',
+    // Export filtered data to CSV
+    action: { type: 'export_csv', params: {} },
+    condition: () => true,
+    priority: 75,
+  },
+  {
     id: 'quick-enterprise',
     name: 'Enterprise Only',
     icon: 'building',
@@ -297,7 +307,9 @@ export function useQuickActions(): UseQuickActionsResult {
    */
   const executeAction = useCallback(
     async (action: QuickAction): Promise<ActionResult> => {
+      console.log('[useQuickActions] executeAction called:', action.dashboardAction);
       if (!bridge) {
+        console.log('[useQuickActions] No bridge available');
         return { success: false, error: 'Bridge not available' };
       }
 
@@ -306,7 +318,9 @@ export function useQuickActions(): UseQuickActionsResult {
       setError(null);
 
       try {
+        console.log('[useQuickActions] Calling bridge.executeAction...');
         const result = await bridge.executeAction(action.dashboardAction);
+        console.log('[useQuickActions] Result:', result);
         // Refresh context after action
         await refreshActions();
         return result;

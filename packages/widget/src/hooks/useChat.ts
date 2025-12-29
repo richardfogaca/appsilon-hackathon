@@ -40,6 +40,7 @@ export interface UseChatReturn {
   error: string | null;
   pendingTools: string[];
   sendMessage: (content: MessageContent) => Promise<void>;
+  addLocalMessage: (content: string, role?: 'user' | 'assistant') => void;
   clearMessages: () => void;
   regenerateSession: () => void;
   updateMessageAudio: (messageId: string, audioState: AudioState, audioUrl?: string) => void;
@@ -230,6 +231,19 @@ export function useChat(options: UseChatOptions): UseChatReturn {
     accumulatedTextRef.current = '';
   }, []);
 
+  const addLocalMessage = useCallback(
+    (content: string, role: 'user' | 'assistant' = 'assistant') => {
+      const message: ChatMessage = {
+        id: generateId(),
+        role,
+        content,
+        timestamp: Date.now(),
+      };
+      setMessages((prev) => [...prev, message]);
+    },
+    []
+  );
+
   const updateMessageAudio = useCallback(
     (messageId: string, audioState: AudioState, audioUrl?: string) => {
       setMessages((prev) =>
@@ -250,6 +264,7 @@ export function useChat(options: UseChatOptions): UseChatReturn {
     error,
     pendingTools,
     sendMessage,
+    addLocalMessage,
     clearMessages,
     regenerateSession,
     updateMessageAudio,

@@ -31,6 +31,7 @@ data_sources <- list(
 
 # UI Definition
 ui <- tagList(
+  useShinyjs(),
   tags$head(
     tags$link(rel = "stylesheet", href = "custom.css")
   ),
@@ -87,6 +88,13 @@ ui <- tagList(
         "Reset Filters",
         class = "btn-outline-secondary btn-sm w-100",
         icon = icon("rotate-left")
+      ),
+
+      downloadButton(
+        "export_filtered_csv",
+        "Export CSV",
+        icon = icon("download"),
+        class = "btn-primary btn-sm w-100 mt-2"
       )
     ),
 
@@ -150,6 +158,18 @@ server <- function(input, output, session) {
     updateSelectInput(session, "product_filter", selected = "All")
     updateSelectInput(session, "segment_filter", selected = "All")
   })
+
+  # Export CSV download handler
+  output$export_filtered_csv <- downloadHandler(
+    filename = function() {
+      paste0("sales_data_", Sys.Date(), ".csv")
+    },
+    content = function(file) {
+      data <- filtered_data() |>
+        select(transaction_id, date, company_name, product, region, segment, arr, mrr, sales_rep)
+      write.csv(data, file, row.names = FALSE)
+    }
+  )
 
   # Initialize modules
   mod_overview_server("overview", filtered_data)
@@ -289,6 +309,20 @@ server <- function(input, output, session) {
             end = as.character(max(data$date))
           )
         )
+      )
+    },
+
+    # Export filtered data to CSV - download is triggered by widget JS
+    export_csv = function(params) {
+      data <- filtered_data()
+      list(
+        success = TRUE,
+        message = paste0(
+          "Exporting ", nrow(data), " rows to CSV. ",
+          "Your download should start automatically."
+        ),
+        row_count = nrow(data),
+        columns = c("transaction_id", "date", "company_name", "product", "region", "segment", "arr", "mrr", "sales_rep")
       )
     }
   ))

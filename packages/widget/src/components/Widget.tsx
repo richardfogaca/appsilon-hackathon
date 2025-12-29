@@ -148,6 +148,7 @@ export function Widget({
     streamingContent,
     error,
     sendMessage,
+    addLocalMessage,
     updateMessageAudio,
   } = useChat({
     apiUrl,
@@ -178,14 +179,35 @@ export function Widget({
     async (action: QuickAction) => {
       const result = await executeQuickAction(action);
       if (result.success) {
-        // Send feedback message to chat
+        // For export_csv, trigger the download from JavaScript
+        if (action.dashboardAction.type === 'export_csv') {
+          // Find the download button and trigger download via iframe
+          const downloadBtn = document.getElementById('export_filtered_csv') as HTMLAnchorElement;
+          if (downloadBtn && downloadBtn.href) {
+            console.log('[Widget] Triggering download:', downloadBtn.href);
+            // Use iframe to trigger download without navigating away
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            iframe.src = downloadBtn.href;
+            document.body.appendChild(iframe);
+            // Clean up iframe after download starts
+            setTimeout(() => iframe.remove(), 5000);
+            // Show feedback message
+            addLocalMessage('✓ CSV export started. Check your downloads folder.');
+          } else {
+            console.warn('[Widget] Download button not found');
+            addLocalMessage('Could not find the export button. Please use the Export CSV button in the sidebar.');
+          }
+          return;
+        }
+        // Send feedback message to chat for other actions
         const message = getQuickActionMessage(action);
         sendMessage({ text: `[Quick Action] ${message}` });
       } else if (result.error) {
         console.error('[Widget] Quick action failed:', result.error);
       }
     },
-    [executeQuickAction, getQuickActionMessage, sendMessage]
+    [executeQuickAction, getQuickActionMessage, sendMessage, addLocalMessage]
   );
 
   // Derive speaking state from messages (any message is playing audio)
