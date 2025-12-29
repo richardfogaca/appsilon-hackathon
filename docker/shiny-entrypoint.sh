@@ -33,4 +33,4 @@ sleep 1
 echo "Starting Shiny app on port 3838..."
 echo "R_SHINY_PACKAGE_PATH=$R_SHINY_PACKAGE_PATH"
 echo "SHINY_AI_API_URL=$SHINY_AI_API_URL"
-exec R -e "shiny::runApp('/app', host='127.0.0.1', port=3838, launch.browser=FALSE)"
+exec R -e "shiny::runApp('/app', host='0.0.0.0', port=3838, launch.browser=FALSE)"
