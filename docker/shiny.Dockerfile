@@ -39,7 +39,10 @@ COPY packages/r-shiny/ /packages/r-shiny/
 COPY docker/shiny-entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-EXPOSE 3838
+# Render sets PORT env var (default 10000), expose it
+ENV PORT=10000
+EXPOSE $PORT
 
 ENTRYPOINT ["/entrypoint.sh"]
-CMD ["R", "-e", "shiny::runApp('/app', host='0.0.0.0', port=3838, launch.browser=FALSE)"]
+# Read PORT from environment variable (Render sets this)
+CMD ["R", "-e", "shiny::runApp('/app', host='0.0.0.0', port=as.integer(Sys.getenv('PORT', '10000')), launch.browser=FALSE)"]
