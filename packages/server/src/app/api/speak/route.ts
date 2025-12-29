@@ -9,7 +9,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { CORS_HEADERS } from '@/lib/streaming/sse-encoder';
 
-const openai = new OpenAI();
+// Lazy-load to avoid build-time initialization when env vars aren't available
+let openai: OpenAI | null = null;
+function getOpenAI() {
+  if (!openai) {
+    openai = new OpenAI();
+  }
+  return openai;
+}
 
 export async function OPTIONS() {
   return new NextResponse(null, {
@@ -32,7 +39,7 @@ export async function POST(request: NextRequest) {
     // Truncate very long text to avoid excessive costs/latency
     const truncatedText = text.slice(0, 4096);
 
-    const mp3Response = await openai.audio.speech.create({
+    const mp3Response = await getOpenAI().audio.speech.create({
       model: 'tts-1',
       voice: voice as 'alloy' | 'echo' | 'fable' | 'onyx' | 'nova' | 'shimmer',
       input: truncatedText,

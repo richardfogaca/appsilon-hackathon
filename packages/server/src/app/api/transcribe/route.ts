@@ -8,7 +8,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import OpenAI, { toFile } from 'openai';
 import { CORS_HEADERS } from '@/lib/streaming/sse-encoder';
 
-const openai = new OpenAI();
+// Lazy-load to avoid build-time initialization when env vars aren't available
+let openai: OpenAI | null = null;
+function getOpenAI() {
+  if (!openai) {
+    openai = new OpenAI();
+  }
+  return openai;
+}
 
 export async function OPTIONS() {
   return new NextResponse(null, {
@@ -34,7 +41,7 @@ export async function POST(request: NextRequest) {
       type: audioBlob.type || 'audio/webm',
     });
 
-    const transcription = await openai.audio.transcriptions.create({
+    const transcription = await getOpenAI().audio.transcriptions.create({
       file: audioFile,
       model: 'gpt-4o-mini-transcribe',
       language: 'en',
