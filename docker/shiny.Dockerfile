@@ -46,6 +46,7 @@ COPY docker/nginx-shiny.conf /etc/nginx/conf.d/shiny.conf.template
 
 # Render sets PORT env var (default 10000)
 ENV PORT=10000
+ENV R_SHINY_PACKAGE_PATH=/packages/r-shiny
 EXPOSE $PORT
 
 ENTRYPOINT ["/entrypoint.sh"]
