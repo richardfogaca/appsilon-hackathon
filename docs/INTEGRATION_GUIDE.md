@@ -1,40 +1,48 @@
 # Integration Guide
 
-This guide walks you through integrating the AI Assistant into your Shiny dashboard, from basic drop-in usage to full action support.
+Step-by-step guide to integrating the Shiny AI Assistant into your dashboard.
 
----
+## Prerequisites
 
-## Quick Start (5 Minutes)
+- R 4.0+ with Shiny
+- Node.js 18+ (for running the API server)
+- Anthropic API key
 
-### Step 1: Install the Widget
+## Quick Start
+
+### 1. Start the API Server
 
 ```bash
-# Install the npm package in your project (or use CDN)
-npm install @appsilon/shiny-ai-assistant
+cd packages/server
+cp .env.example .env
+# Edit .env and add: ANTHROPIC_API_KEY=your-key
+
+pnpm install
+pnpm dev
+# Server runs at http://localhost:3000
 ```
 
-### Step 2: Add to Your Shiny App
-
-**Option A: Using the R Package**
+### 2. Install the R Package
 
 ```r
-# Install R package
-# remotes::install_github("appsilon/shinyAIAssistant")
+# From the packages/r-shiny directory
+devtools::install_local("packages/r-shiny")
+```
 
+### 3. Add to Your Shiny App
+
+```r
 library(shiny)
 library(shinyAIAssistant)
 
 ui <- fluidPage(
   titlePanel("My Dashboard"),
-
   # Your existing UI...
-  sidebarLayout(
-    sidebarPanel(...),
-    mainPanel(...)
-  ),
 
-  # Add AI Assistant (one line!)
-  aiAssistantWidget(apiUrl = "https://your-api.com/chat")
+  # Add AI Assistant widget
+  aiAssistantWidget(
+    apiUrl = "http://localhost:3000/api/chat"
+  )
 )
 
 server <- function(input, output, session) {
@@ -44,53 +52,36 @@ server <- function(input, output, session) {
 shinyApp(ui, server)
 ```
 
-**Option B: Direct Script Include**
-
-```html
-<!-- In your UI, add before closing </body> -->
-<script src="https://cdn.appsilon.com/shiny-ai-assistant/latest/bundle.js"></script>
-<script>
-  ShinyAIAssistant.init({
-    apiUrl: 'https://your-api.com/chat'
-  });
-</script>
-```
-
 That's it! You now have a floating chat button in your dashboard.
 
 ---
 
-## Configuration Options
+## Capability Levels
+
+The assistant supports 4 capability levels, each adding more features:
+
+| Level | Features | Requirements |
+|-------|----------|--------------|
+| **0** | Navigation, highlighting, basic Q&A | Widget only |
+| **1** | Enhanced context, glossary, component metadata | + Manifest YAML |
+| **2** | Action execution (filters, exports) | + Action handlers in R |
+| **3** | Data queries, analytics | + Data source config |
+
+---
+
+## Level 0: Basic Integration
+
+With just the widget, the AI can:
+- Answer questions about what it sees on screen
+- Navigate between tabs/pages
+- Highlight and locate UI elements
+- Provide general assistance
 
 ```r
 aiAssistantWidget(
-  # Required: Your AI backend URL
-  apiUrl = "https://your-api.com/chat",
-
-  # Optional: Dashboard manifest for enhanced context
-  manifest = "dashboard-manifest.yaml",
-
-  # Optional: Enable server-side actions
-  actionHandler = FALSE,
-
-  # Optional: Visual customization
-  theme = "auto",           # "light", "dark", "auto"
-  position = "bottom-right", # "bottom-left", "bottom-right"
-  buttonSize = "medium",     # "small", "medium", "large"
-
-  # Optional: Feature toggles
-  features = list(
-    navigation = TRUE,      # Enable "take me to X" commands
-    highlighting = TRUE,    # Enable "show me where X is"
-    actions = FALSE,        # Enable "create chart" commands
-    dataQueries = FALSE     # Enable "why did X drop" queries
-  ),
-
-  # Optional: Authorization
-  auth = list(
-    token = NULL,           # Bearer token for API
-    sessionId = NULL        # Link to Shiny session
-  )
+  apiUrl = "http://localhost:3000/api/chat",
+  position = "bottom-right",  # or "bottom-left"
+  theme = "auto"              # "light", "dark", or "auto"
 )
 ```
 
@@ -98,109 +89,57 @@ aiAssistantWidget(
 
 ## Level 1: Enhanced Context with Manifest
 
-Provide a manifest file to give the AI richer understanding of your dashboard.
+A manifest file provides rich metadata about your dashboard.
 
 ### Create `dashboard-manifest.yaml`
 
 ```yaml
-# dashboard-manifest.yaml
 name: "Sales Analytics Dashboard"
 version: "1.0.0"
-description: "Comprehensive sales analysis for the executive team"
+description: "Revenue analysis for the executive team"
+capabilityLevel: "level-1"
 
-# Document your pages
-pages:
-  - id: overview
-    path: /
-    title: "Overview"
-    description: "High-level KPIs and executive summary"
-    components:
-      - id: revenue_kpi
-        type: kpi-card
-        label: "Total Revenue"
-        description: "Year-to-date revenue across all regions"
-        data_field: revenue.total
+# Custom instructions for the AI
+aiInstructions: |
+  This dashboard shows sales performance metrics.
+  Always mention specific numbers when answering questions.
 
-      - id: sales_trend
-        type: line-chart
-        label: "Sales Trend"
-        description: "Monthly sales trajectory with forecast"
-        data_fields:
-          - date
-          - actual_sales
-          - forecasted_sales
-
-  - id: regional
-    path: /regional
-    title: "Regional Analysis"
-    description: "Performance breakdown by geographic region"
-    components:
-      - id: region_filter
-        type: dropdown
-        label: "Select Region"
-        description: "Filter all charts to a specific region"
-
-      - id: regional_map
-        type: choropleth
-        label: "Regional Performance Map"
-        description: "Geographic visualization of sales density"
-
-# Document your data fields
-data_dictionary:
-  - name: revenue
-    type: numeric
-    unit: USD
-    description: "Total revenue in US dollars"
-
-  - name: region
-    type: categorical
-    values: [AMER, EMEA, APAC, LATAM]
-    description: "Geographic sales region"
-
-  - name: product_category
-    type: categorical
-    values: [Software, Hardware, Services]
-    description: "Primary product classification"
-
-# Document available actions (for Level 2)
-actions:
-  - id: create_chart
-    name: "Create Chart"
-    description: "Create a new visualization"
-    parameters:
-      - name: chart_type
-        type: enum
-        values: [bar, line, pie, scatter]
-        required: true
-      - name: title
-        type: string
-        required: false
-
-  - id: set_filter
-    name: "Set Filter"
-    description: "Apply a filter value"
-    parameters:
-      - name: filter_id
-        type: string
-        required: true
-      - name: value
-        type: any
-        required: true
-
-# Glossary for domain terms
+# Business term definitions
 glossary:
-  ARR: "Annual Recurring Revenue - subscription revenue normalized to a 12-month period"
-  MRR: "Monthly Recurring Revenue - subscription revenue for a single month"
-  Churn: "Customer attrition - percentage of customers who stopped using the product"
-  NPS: "Net Promoter Score - customer satisfaction metric ranging from -100 to +100"
+  - term: "ARR"
+    definition: "Annual Recurring Revenue"
+    synonyms: ["annual revenue"]
+  - term: "MRR"
+    definition: "Monthly Recurring Revenue"
+
+# Navigation structure
+navigation:
+  - id: "overview"
+    label: "Overview"
+    path: "/overview"
+    description: "Executive summary with KPIs"
+  - id: "regional"
+    label: "Regional"
+    path: "/regional"
+    description: "Performance by region"
+
+# Page and component documentation
+pages:
+  - id: "overview"
+    title: "Overview"
+    components:
+      - id: "revenue_chart"
+        label: "Revenue Trend"
+        type: "chart"
+        description: "Monthly ARR over time"
 ```
 
 ### Reference in Your App
 
 ```r
 aiAssistantWidget(
-  apiUrl = "https://your-api.com/chat",
-  manifest = "dashboard-manifest.yaml"  # Path relative to www/ or absolute
+  apiUrl = "http://localhost:3000/api/chat",
+  manifest = "dashboard-manifest.yaml"
 )
 ```
 
@@ -208,348 +147,240 @@ aiAssistantWidget(
 
 ## Level 2: Enable Actions
 
-Allow the AI to create charts, apply filters, and modify the dashboard.
+Allow the AI to execute actions like setting filters or exporting data.
 
-### Step 1: Enable Action Handler
+### Update Manifest
 
-```r
-ui <- fluidPage(
-  aiAssistantWidget(
-    apiUrl = "https://your-api.com/chat",
-    manifest = "dashboard-manifest.yaml",
-    actionHandler = TRUE  # Enable actions
-  ),
-  # ... rest of UI
-)
+```yaml
+capabilityLevel: "level-2"
+
+actions:
+  - id: "set_filter"
+    name: "Set Filter"
+    description: "Apply a filter value"
+    category: "update"
+    parameters:
+      - name: "filterId"
+        type: "string"
+        required: true
+      - name: "value"
+        type: "string"
+        required: true
+
+  - id: "reset_filters"
+    name: "Reset Filters"
+    description: "Clear all filters"
+    category: "update"
 ```
 
-### Step 2: Define Action Handlers in Server
+### Add Action Handlers in R
 
 ```r
 server <- function(input, output, session) {
   # Your existing logic...
 
-  # Define what actions the AI can perform
-  actions <- list(
-    # Create a new chart
-    create_chart = function(params, session) {
-      chart_type <- params$chart_type
-      title <- params$title %||% "New Chart"
-      x_field <- params$x_field
-      y_field <- params$y_field
-
-      # Generate unique ID for new chart
-      chart_id <- paste0("ai_chart_", as.integer(Sys.time()))
-
-      # Create the chart (example with plotly)
-      output[[chart_id]] <- renderPlotly({
-        data <- get_data()  # Your data retrieval
-
-        p <- switch(chart_type,
-          "bar" = plot_ly(data, x = ~get(x_field), y = ~get(y_field), type = "bar"),
-          "line" = plot_ly(data, x = ~get(x_field), y = ~get(y_field), type = "scatter", mode = "lines"),
-          "pie" = plot_ly(data, labels = ~get(x_field), values = ~get(y_field), type = "pie"),
-          plot_ly()  # fallback
-        )
-
-        p %>% layout(title = title)
-      })
-
-      # Insert into UI
-      insertUI(
-        selector = "#chart-container",
-        where = "beforeEnd",
-        ui = plotlyOutput(chart_id)
-      )
-
-      list(
-        success = TRUE,
-        message = paste("Created", chart_type, "chart:", title),
-        createdId = chart_id
-      )
+  # Register AI action handlers
+  aiAssistantHandler(session, handlers = list(
+    # Navigate to a tab
+    navigate_to = function(params) {
+      nav_select("main_nav", params$target)
+      list(success = TRUE, message = paste("Navigated to", params$target))
     },
 
-    # Apply a filter
-    set_filter = function(params, session) {
-      filter_id <- params$filter_id
-      value <- params$value
-
-      # Update the input value
-      updateSelectInput(session, filter_id, selected = value)
-
-      list(
-        success = TRUE,
-        message = paste("Set", filter_id, "to", value)
-      )
+    # Set a filter
+    set_filter = function(params) {
+      updateSelectInput(session, params$filterId, selected = params$value)
+      list(success = TRUE, message = paste("Set", params$filterId, "to", params$value))
     },
 
-    # Clear all filters
-    clear_filters = function(params, session) {
-      # Reset all filter inputs to defaults
+    # Set date range
+    set_date_range = function(params) {
+      updateDateRangeInput(session, "date_filter",
+        start = as.Date(params$start),
+        end = as.Date(params$end)
+      )
+      list(success = TRUE, message = "Date range updated")
+    },
+
+    # Reset all filters
+    reset_filters = function(params) {
       updateSelectInput(session, "region_filter", selected = "All")
-      updateDateRangeInput(session, "date_range",
-                           start = Sys.Date() - 30,
-                           end = Sys.Date())
-
-      list(success = TRUE, message = "Cleared all filters")
+      updateSelectInput(session, "product_filter", selected = "All")
+      updateDateRangeInput(session, "date_filter", start = DATE_MIN, end = DATE_MAX)
+      list(success = TRUE, message = "All filters reset")
     }
-  )
-
-  # Add metadata for AI context
-  attr(actions$create_chart, "description") <- "Create a new visualization"
-  attr(actions$create_chart, "category") <- "create"
-  attr(actions$create_chart, "parameters") <- list(
-    list(name = "chart_type", type = "enum", values = c("bar", "line", "pie"), required = TRUE),
-    list(name = "title", type = "string", required = FALSE),
-    list(name = "x_field", type = "string", required = TRUE),
-    list(name = "y_field", type = "string", required = TRUE)
-  )
-
-  attr(actions$set_filter, "description") <- "Apply a filter value"
-  attr(actions$set_filter, "category") <- "update"
-
-  attr(actions$clear_filters, "description") <- "Reset all filters to defaults"
-  attr(actions$clear_filters, "category") <- "update"
-  attr(actions$clear_filters, "confirm") <- TRUE  # Require confirmation
-
-  # Register handlers
-  setupAIAssistantHandlers(session, actions)
+  ))
 }
-```
-
-### Action Confirmation Flow
-
-For destructive or significant actions, the AI will ask for confirmation:
-
-```
-User: "Clear all my filters"
-AI: "I'm about to reset all filters to their default values. This will:
-     - Set Region to 'All'
-     - Reset Date Range to last 30 days
-
-     Should I proceed? [Yes] [No]"
-User: [Clicks Yes]
-AI: "Done! All filters have been reset."
 ```
 
 ---
 
-## Level 3: Deep Data Integration
+## Level 3: Data Queries
 
-Enable the AI to answer analytical questions about your data.
+Enable the AI to query your data and provide analytical insights.
 
-### Step 1: Create Data API Endpoint
+### Update Widget Configuration
 
 ```r
-# In your server.R or as a separate plumber API
-
-#* Query data
-#* @param source Data source name
-#* @param select Fields to select (comma-separated)
-#* @param filters JSON array of filter conditions
-#* @param groupBy Group by field
-#* @post /api/data/query
-function(source, select = "", filters = "[]", groupBy = NULL) {
-  # Parse parameters
-  select_fields <- strsplit(select, ",")[[1]]
-  filter_conditions <- jsonlite::fromJSON(filters)
-
-  # Get base data
-  data <- switch(source,
-    "sales" = sales_data,
-    "customers" = customer_data,
-    stop("Unknown data source")
-  )
-
-  # Apply filters
-  for (filter in filter_conditions) {
-    data <- apply_filter(data, filter)
-  }
-
-  # Select fields
-  if (length(select_fields) > 0 && select_fields[1] != "") {
-    data <- data[, select_fields, drop = FALSE]
-  }
-
-  # Group if requested
-  if (!is.null(groupBy)) {
-    data <- data %>%
-      group_by(across(all_of(groupBy))) %>%
-      summarise(across(where(is.numeric), sum))
-  }
-
+# Define data sources
+data_sources <- list(
   list(
-    data = data,
-    totalCount = nrow(data)
-  )
-}
-
-#* Get data schema
-#* @get /api/data/schema
-function() {
-  list(
-    sources = list(
-      list(
-        id = "sales",
-        name = "Sales Data",
-        fields = list(
-          list(name = "date", type = "date"),
-          list(name = "revenue", type = "number"),
-          list(name = "region", type = "string", possibleValues = c("AMER", "EMEA", "APAC")),
-          list(name = "product", type = "string")
-        )
-      )
+    id = "sales",
+    name = "Sales Transactions",
+    description = "Transaction data with revenue, region, and product info",
+    fields = list(
+      list(name = "date", type = "date", filterable = TRUE),
+      list(name = "region", type = "string", filterable = TRUE,
+           enumValues = c("North America", "EMEA", "APAC", "LATAM")),
+      list(name = "arr", type = "number", aggregatable = TRUE,
+           description = "Annual Recurring Revenue"),
+      list(name = "product", type = "string", filterable = TRUE)
     )
   )
-}
-```
+)
 
-### Step 2: Configure Widget for Data Access
-
-```r
+# Enable Level 3
 aiAssistantWidget(
-  apiUrl = "https://your-api.com/chat",
+  apiUrl = "http://localhost:3000/api/chat",
   manifest = "dashboard-manifest.yaml",
-  actionHandler = TRUE,
-  features = list(
-    dataQueries = TRUE
-  ),
-  dataApi = list(
-    endpoint = "/api/data",
-    auth = "same-session"  # Use same auth as main app
-  )
+  dataSources = data_sources,
+  enableDataQueries = TRUE
+)
+```
+
+### Add Query Handler
+
+```r
+aiAssistantHandler(session, handlers = list(
+  # ... other handlers ...
+
+  query_data = function(params) {
+    # params contains: source, select, filters, groupBy, aggregations, limit
+    data <- sales_data  # Your data source
+
+    # Apply filters
+    if (!is.null(params$filters)) {
+      for (f in params$filters) {
+        data <- data %>% filter(.data[[f$field]] == f$value)
+      }
+    }
+
+    # Apply grouping and aggregation
+    if (!is.null(params$groupBy)) {
+      data <- data %>%
+        group_by(across(all_of(params$groupBy))) %>%
+        summarise(across(where(is.numeric), sum))
+    }
+
+    # Limit results
+    if (!is.null(params$limit)) {
+      data <- head(data, params$limit)
+    }
+
+    list(
+      success = TRUE,
+      data = as.list(data),
+      rowCount = nrow(data)
+    )
+  }
+))
+```
+
+---
+
+## Widget Configuration Reference
+
+```r
+aiAssistantWidget(
+  # Required
+  apiUrl = "http://localhost:3000/api/chat",
+
+  # Optional - Enhanced context
+  manifest = "dashboard-manifest.yaml",
+
+  # Optional - Level 3 data queries
+  dataSources = list(...),
+  enableDataQueries = FALSE,
+
+  # Optional - Appearance
+  position = "bottom-right",  # "bottom-left" | "bottom-right"
+  theme = "auto",             # "light" | "dark" | "auto"
+
+  # Optional - Initial state
+  defaultOpen = FALSE,
+  welcomeMessage = "How can I help you today?"
 )
 ```
 
 ---
 
-## Deploying the AI Backend
+## Handler Return Values
 
-### Option 1: Self-Hosted (Next.js + Mastra)
-
-```bash
-# Clone the backend template
-git clone https://github.com/appsilon/shiny-ai-assistant-backend
-cd shiny-ai-assistant-backend
-
-# Configure
-cp .env.example .env
-# Edit .env with your OpenAI/Anthropic API key
-
-# Deploy
-npm install
-npm run build
-npm start
-```
-
-### Option 2: Appsilon Cloud (Coming Soon)
+All handlers should return a list with:
 
 ```r
-aiAssistantWidget(
-  apiUrl = "https://ai.appsilon.cloud/v1/chat",
-  apiKey = Sys.getenv("APPSILON_AI_KEY")  # From Appsilon dashboard
-)
+# Success
+list(success = TRUE, message = "Action completed")
+
+# Success with data
+list(success = TRUE, data = list(field = "value"), message = "Query complete")
+
+# Failure
+list(success = FALSE, error = "Description of what went wrong")
 ```
 
 ---
 
-## Security Best Practices
+## Common Patterns
 
-### 1. API Authentication
-
-```r
-# Pass session token to AI backend
-aiAssistantWidget(
-  apiUrl = "https://your-api.com/chat",
-  auth = list(
-    token = session$token,  # Your auth token
-    userId = session$user$id
-  )
-)
-```
-
-### 2. Action Permissions
+### Filter Handler with Validation
 
 ```r
-# Define role-based permissions
-action_permissions <- list(
-  admin = c("create_chart", "set_filter", "clear_filters", "delete_chart"),
-  analyst = c("create_chart", "set_filter", "clear_filters"),
-  viewer = c("set_filter")  # Read-only users can only filter
-)
+set_filter = function(params) {
+  valid_filters <- c("region_filter", "product_filter", "segment_filter")
 
-# Check permissions in action handlers
-actions$create_chart <- function(params, session) {
-  user_role <- session$userData$role
-
-  if (!"create_chart" %in% action_permissions[[user_role]]) {
-    return(list(
-      success = FALSE,
-      error = "You don't have permission to create charts"
-    ))
+  if (!params$filterId %in% valid_filters) {
+    return(list(success = FALSE, error = paste("Unknown filter:", params$filterId)))
   }
 
-  # ... proceed with action
+  updateSelectInput(session, params$filterId, selected = params$value)
+  list(success = TRUE, message = paste("Set", params$filterId, "to", params$value))
 }
 ```
 
-### 3. Data Access Control
+### Date Range with Bounds Checking
 
 ```r
-# In your data API
-function(source, select, filters, req) {
-  # Get user from request
-  user <- authenticate(req)
+set_date_range = function(params) {
+  start <- as.Date(params$start)
+  end <- as.Date(params$end)
 
-  # Check data access permissions
-  allowed_sources <- get_allowed_sources(user$role)
-  if (!source %in% allowed_sources) {
-    stop("Access denied to data source")
+  if (is.na(start) || is.na(end)) {
+    return(list(success = FALSE, error = "Invalid date format. Use YYYY-MM-DD."))
   }
 
-  # Filter data to user's scope
-  data <- get_data(source)
-  data <- apply_row_level_security(data, user)
+  if (start > end) {
+    return(list(success = FALSE, error = "Start date must be before end date."))
+  }
 
-  # ... continue
+  updateDateRangeInput(session, "date_filter", start = start, end = end)
+  list(success = TRUE, message = paste("Date range set to", start, "-", end))
 }
 ```
 
----
-
-## Customizing the Widget Appearance
-
-### CSS Customization
-
-```css
-/* Override default styles */
-.ai-assistant-widget {
-  --ai-primary-color: #your-brand-color;
-  --ai-font-family: 'Your Font', sans-serif;
-  --ai-border-radius: 12px;
-}
-
-.ai-assistant-button {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-
-.ai-assistant-chat {
-  max-height: 600px;
-  width: 400px;
-}
-```
-
-### Custom Button
+### Navigation with Tab Validation
 
 ```r
-aiAssistantWidget(
-  apiUrl = "https://your-api.com/chat",
-  customButton = tags$button(
-    class = "my-custom-ai-button",
-    icon("robot"),
-    "Ask AI"
-  )
-)
+navigate_to = function(params) {
+  valid_tabs <- c("overview", "regional", "details", "explorer")
+
+  if (!params$target %in% valid_tabs) {
+    return(list(success = FALSE, error = paste("Unknown tab:", params$target)))
+  }
+
+  nav_select("main_nav", params$target)
+  list(success = TRUE, message = paste("Navigated to", params$target))
+}
 ```
 
 ---
@@ -558,40 +389,32 @@ aiAssistantWidget(
 
 ### Widget Not Appearing
 
-```r
-# Check browser console for errors
-# Verify API URL is accessible
-# Ensure Shiny is loaded before widget script
-```
+1. Check browser console for JavaScript errors
+2. Verify API URL is accessible (try opening it directly)
+3. Ensure `shinyAIAssistant` package is loaded
 
 ### Actions Not Working
 
-```r
-# Verify actionHandler = TRUE
-# Check setupAIAssistantHandlers is called
-# Verify action names match between manifest and handlers
-```
+1. Verify `aiAssistantHandler()` is called in server function
+2. Check R console for error messages
+3. Ensure handler names match action types (e.g., `set_filter` not `setFilter`)
 
 ### Slow Responses
 
-```r
-# Check API latency
-# Consider caching frequently-accessed data
-# Use streaming responses for long generations
-```
+1. Check network latency to API server
+2. Verify Anthropic API key is valid
+3. Consider using streaming (enabled by default)
 
 ### Highlighting Not Working
 
-```r
-# Ensure elements have stable IDs
-# Check z-index conflicts with existing CSS
-# Verify highlight CSS is loaded
-```
+1. Ensure elements have stable, unique IDs
+2. Check for CSS z-index conflicts
+3. Verify manifest component IDs match actual element IDs
 
 ---
 
 ## Next Steps
 
-- **API Reference:** Detailed documentation of all functions and parameters
-- **Examples Repository:** Working examples for common dashboard patterns
-- **Community Discord:** Get help and share your implementations
+- See `examples/demo-dashboard/` for a complete working example
+- Review [ARCHITECTURE.md](./ARCHITECTURE.md) for system design details
+- Check [MANIFEST_SPEC.md](./MANIFEST_SPEC.md) for full manifest documentation
