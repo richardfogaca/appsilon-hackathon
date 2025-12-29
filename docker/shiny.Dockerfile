@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libfribidi-dev \
     curl \
     nginx \
+    gettext-base \
     && rm -rf /var/lib/apt/lists/*
 
 RUN R -e "install.packages(c( \
