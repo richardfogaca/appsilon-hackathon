@@ -31,6 +31,10 @@ RUN mkdir -p /app /packages/r-shiny
 
 WORKDIR /app
 
+# Copy source files (instead of volume mounts for production)
+COPY examples/demo-dashboard/ /app/
+COPY packages/r-shiny/ /packages/r-shiny/
+
 COPY docker/shiny-entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

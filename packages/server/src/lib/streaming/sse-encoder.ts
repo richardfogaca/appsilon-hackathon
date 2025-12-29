@@ -39,9 +39,10 @@ export function parseSSEEvent(data: string): SSEEvent | null {
 
 /**
  * Common CORS headers for API responses
+ * CORS_ORIGIN env var can restrict allowed origins in production
  */
 export const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': process.env.CORS_ORIGIN || '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-Session-Id',
   'Access-Control-Expose-Headers': 'X-Session-Id, X-RateLimit-Limit, X-RateLimit-Remaining',

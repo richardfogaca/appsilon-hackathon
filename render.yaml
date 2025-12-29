@@ -1,0 +1,39 @@
+services:
+  # API Server - Node.js backend for AI chat
+  - type: web
+    name: shiny-ai-server
+    runtime: docker
+    dockerfilePath: ./docker/server.Dockerfile
+    dockerContext: .
+    region: oregon
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: CORS_ORIGIN
+        fromService:
+          name: shiny-ai-dashboard
+          type: web
+          property: url
+
+  # Shiny Dashboard - R/Shiny frontend
+  - type: web
+    name: shiny-ai-dashboard
+    runtime: docker
+    dockerfilePath: ./docker/shiny.Dockerfile
+    dockerContext: .
+    region: oregon
+    plan: starter
+    envVars:
+      - key: SHINY_AI_API_URL
+        fromService:
+          name: shiny-ai-server
+          type: web
+          property: url
