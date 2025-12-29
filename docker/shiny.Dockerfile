@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN R -e "install.packages(c( \
     'shiny', \
+    'shinyjs', \
     'bslib', \
     'bsicons', \
     'dplyr', \
