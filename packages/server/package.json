@@ -16,7 +16,7 @@
     "@shiny-ai/agents": "workspace:*",
     "@shiny-ai/bridge": "workspace:*",
     "ai": "^4.0.0",
-    "next": "^14.2.0",
+    "next": "^16.1.5",
     "openai": "^6.15.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
